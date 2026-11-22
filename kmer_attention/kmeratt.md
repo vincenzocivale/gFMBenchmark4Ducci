@@ -68,3 +68,7 @@ x = kmer_att_mean_pooling(out, batch["attn_mask"])        # (B, de)
 - `nkmers` per channel: `len(tokenizer.slkts[c].kmerfreq.kmers)`.
 - Outputs on padding windows are meaningless: ignore them via `attn_mask` / `nslices`.
 - `kmer_att_mean_pooling` averages real windows per channel, then averages channels (quick solution for tests; all channels weigh the same).
+
+## Benchmark
+
+Supervised comparison with 6-mer frequencies and NTv3 on the 57 k-mer DNA paper datasets: [benchmark_supervised.md](benchmark_supervised.md).
