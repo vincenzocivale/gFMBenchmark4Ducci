@@ -69,7 +69,8 @@ x = kmer_att_mean_pooling(out, batch["attn_mask"])        # (B, de)
 - `nkmers` per channel: `len(tokenizer.slkts[c].kmerfreq.kmers)`.
 - Outputs on padding windows are meaningless: ignore them via `attn_mask` / `nslices`.
 - `kmer_att_mean_pooling` averages real windows per channel, then averages channels (quick solution for tests; all channels weigh the same).
-- `use_cls=True` (in `KmerAttention` and `MultiChannelKmerAttention`): a learned token is prepended to the embedded windows, always visible in the attention mask; the output becomes `(B, 1 + S, de)` with the CLS at index 0, read by `kmer_att_cls_pooling`. With the default `use_cls=False` the model is unchanged. No positions yet, so the CLS summary is invariant to the order of the windows.
+- `use_cls=True` (in `KmerAttention` and `MultiChannelKmerAttention`): a learned token is prepended to the embedded windows, always visible in the attention mask; the output becomes `(B, 1 + S, de)` with the CLS at index 0, read by `kmer_att_cls_pooling`. With the default `use_cls=False` the model is unchanged. Without RoPE the CLS summary is invariant to the order of the windows.
+- `use_rope=True`: RoPE (rotate-half, base 10000) on queries and keys, position = window index; no extra parameters. With the CLS, the CLS is at position 0 (unrotated) and the windows at 1…S, so CLS-window scores see the absolute window position and window-window scores the relative one. Positions count from the start of the sequence.
 
 ## Benchmark
 

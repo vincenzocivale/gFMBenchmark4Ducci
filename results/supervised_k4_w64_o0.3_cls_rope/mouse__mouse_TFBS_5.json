@@ -1,0 +1,101 @@
+{
+ "dataset": "mouse/mouse_TFBS_5",
+ "MCC": 0.35505033726832586,
+ "AUROC": 0.7545058814315921,
+ "F1": 0.6638709966004652,
+ "Accuracy": 0.6704424778761062,
+ "best_val_MCC": 0.39017834267313684,
+ "epochs_run": 13,
+ "n_train": 13180,
+ "n_test": 5650,
+ "n_classes": 2,
+ "n_params": 113858,
+ "seconds": 6.2,
+ "history": [
+  {
+   "epoch": 0,
+   "train_loss_last": 0.6788151860237122,
+   "val_MCC": 0.25227035444710455
+  },
+  {
+   "epoch": 1,
+   "train_loss_last": 0.5982299447059631,
+   "val_MCC": 0.3604401200055769
+  },
+  {
+   "epoch": 2,
+   "train_loss_last": 0.6433497071266174,
+   "val_MCC": 0.39017834267313684
+  },
+  {
+   "epoch": 3,
+   "train_loss_last": 0.5831193923950195,
+   "val_MCC": 0.3705303266891545
+  },
+  {
+   "epoch": 4,
+   "train_loss_last": 0.5144141316413879,
+   "val_MCC": 0.37805594774930884
+  },
+  {
+   "epoch": 5,
+   "train_loss_last": 0.603456974029541,
+   "val_MCC": 0.37952044340410956
+  },
+  {
+   "epoch": 6,
+   "train_loss_last": 0.5277047157287598,
+   "val_MCC": 0.3710993050488296
+  },
+  {
+   "epoch": 7,
+   "train_loss_last": 0.6016371250152588,
+   "val_MCC": 0.3751798204942238
+  },
+  {
+   "epoch": 8,
+   "train_loss_last": 0.5855491757392883,
+   "val_MCC": 0.3725499947283362
+  },
+  {
+   "epoch": 9,
+   "train_loss_last": 0.5913576483726501,
+   "val_MCC": 0.3429632031691639
+  },
+  {
+   "epoch": 10,
+   "train_loss_last": 0.6031395196914673,
+   "val_MCC": 0.3770665186166688
+  },
+  {
+   "epoch": 11,
+   "train_loss_last": 0.5857044458389282,
+   "val_MCC": 0.37165079792199807
+  },
+  {
+   "epoch": 12,
+   "train_loss_last": 0.5326959490776062,
+   "val_MCC": 0.34930695992639044
+  }
+ ],
+ "config": {
+  "cgr_root": "../genome-cgr-embedding",
+  "data_root": "data/dna_foundation_benchmark",
+  "out": "results/supervised_k4_w64_o0.3_cls_rope",
+  "pooling": "cls",
+  "rope": true,
+  "datasets": null,
+  "k": 4,
+  "wins": [
+   64
+  ],
+  "overlap": 0.3,
+  "de": 128,
+  "dk": 64,
+  "epochs": 100,
+  "patience": 10,
+  "bs": 256,
+  "lr": 0.001,
+  "seed": 42
+ }
+}

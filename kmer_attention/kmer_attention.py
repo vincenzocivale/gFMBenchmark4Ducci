@@ -3,8 +3,19 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 
+def rope(x : torch.Tensor, base : float = 10000.0) -> torch.Tensor:
+    # x: (B, L, d) queries or keys, position = index along L (rotate-half RoPE) → same shape
+    L, d = x.shape[-2:]
+    assert d % 2 == 0, "RoPE needs an even dimension"
+    inv_freq = base ** (-torch.arange(0, d, 2, device=x.device, dtype=torch.float32) / d)    # (d/2,)
+    ang = torch.arange(L, device=x.device, dtype=torch.float32)[:, None] * inv_freq             # (L, d/2)
+    cos, sin = ang.cos().repeat(1, 2).to(x.dtype), ang.sin().repeat(1, 2).to(x.dtype)          # (L, d)
+    x1, x2 = x[..., :d // 2], x[..., d // 2:]
+    return x * cos + torch.cat([-x2, x1], -1) * sin
+
+
 class KmerAttention(nn.Module):
-    def __init__(self, nkmers : int, de : int, dk : int, use_cls : bool = False):
+    def __init__(self, nkmers : int, de : int, dk : int, use_cls : bool = False, use_rope : bool = False):
         super().__init__()
         self.embed = nn.Linear(nkmers, de)
         self.norm = nn.LayerNorm(de)
@@ -14,23 +25,29 @@ class KmerAttention(nn.Module):
         self.Wo = nn.Linear(dk, de)
         # learned token prepended to the embedded windows; created last so the other inits are unchanged
         self.cls = nn.Parameter(torch.randn(1, 1, de) * 0.02) if use_cls else None
+        self.use_rope = use_rope
 
     def forward(self, x : torch.Tensor, attn_mask : torch.Tensor) -> torch.Tensor:
         # x: (B, S, nkmers), attn_mask: (B, 1, S) bool, True = real window
         # → (B, S, de), or (B, 1 + S, de) with the CLS output at index 0 if use_cls
+        # use_rope: RoPE on q, k with position = window index; the CLS (if any) sits at position 0, unrotated,
+        # so its scores see the absolute window position, window-window scores the relative one
         x = self.embed(x)                                   # (B, S, de)
         if self.cls is not None:
             x = torch.cat([self.cls.expand(x.shape[0], -1, -1), x], 1)
             attn_mask = F.pad(attn_mask, (1, 0), value=True)
         h = self.norm(x)
-        h = F.scaled_dot_product_attention(self.Wq(h), self.Wk(h), self.Wv(h), attn_mask=attn_mask)
+        q, k = self.Wq(h), self.Wk(h)
+        if self.use_rope:
+            q, k = rope(q), rope(k)
+        h = F.scaled_dot_product_attention(q, k, self.Wv(h), attn_mask=attn_mask)
         return x + self.Wo(h)
 
 
 class MultiChannelKmerAttention(nn.Module):
-    def __init__(self, nkmers : list[int], de : int, dk : int, use_cls : bool = False):
+    def __init__(self, nkmers : list[int], de : int, dk : int, use_cls : bool = False, use_rope : bool = False):
         super().__init__()
-        self.channels = nn.ModuleList([KmerAttention(n, de, dk, use_cls) for n in nkmers])
+        self.channels = nn.ModuleList([KmerAttention(n, de, dk, use_cls, use_rope) for n in nkmers])
 
     def forward(self, feats : list[torch.Tensor], attn_mask : list[torch.Tensor]) -> list[torch.Tensor]:
         if len(feats) != len(self.channels):

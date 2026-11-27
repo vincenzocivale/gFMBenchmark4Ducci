@@ -25,10 +25,10 @@ from kmer_attention import MultiChannelKmerAttention, kmer_att_mean_pooling, kme
 
 
 class Classifier(nn.Module):
-    def __init__(self, nkmers, n_classes, de=128, dk=64, pooling="mean"):
+    def __init__(self, nkmers, n_classes, de=128, dk=64, pooling="mean", rope=False):
         super().__init__()
         self.pooling = pooling
-        self.enc = MultiChannelKmerAttention(nkmers, de=de, dk=dk, use_cls=pooling == "cls")
+        self.enc = MultiChannelKmerAttention(nkmers, de=de, dk=dk, use_cls=pooling == "cls", use_rope=rope)
         self.head = nn.Linear(de, n_classes)
 
     def forward(self, feats, attn_mask):
@@ -77,7 +77,7 @@ def run_dataset(name, a, tok, nkmers, load_dataset, dev):
 
     torch.manual_seed(a.seed)
     gen = torch.Generator().manual_seed(a.seed)
-    model = Classifier(nkmers, n_classes, a.de, a.dk, a.pooling).to(dev)
+    model = Classifier(nkmers, n_classes, a.de, a.dk, a.pooling, a.rope).to(dev)
     opt = torch.optim.AdamW(model.parameters(), lr=a.lr, weight_decay=0.01)
     best, best_state, bad, history = -2.0, None, 0, []
     for epoch in range(a.epochs):
@@ -106,8 +106,9 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("--cgr-root", default="/data2/home/vcivale/genome-cgr-embedding")
     p.add_argument("--data-root", default="/data2/home/vcivale/genome-cgr-embedding/data/dna_foundation_benchmark")
-    p.add_argument("--out", help="default: results/supervised_k<k>_w<wins>_o<overlap>[_cls]")
+    p.add_argument("--out", help="default: results/supervised_k<k>_w<wins>_o<overlap>[_cls][_rope]")
     p.add_argument("--pooling", choices=["mean", "cls"], default="mean")
+    p.add_argument("--rope", action="store_true", help="RoPE over window positions")
     p.add_argument("--datasets", nargs="*", help="default: the 57 datasets of camera_ready/results_k6.csv")
     p.add_argument("--k", type=int, default=4)
     p.add_argument("--wins", type=int, nargs="+", default=[64, 256])
@@ -129,7 +130,7 @@ def main():
     tok = SLKT_tokenizer(NTv3Tokenizer(), [SLKTargs(k=a.k, win_size=w, overlap=a.overlap) for w in a.wins])
     nkmers = [len(s.kmerfreq.kmers) for s in tok.slkts]
     if a.out is None:   # default args → results/supervised_k4_w64-256_o0.3, the original run
-        a.out = f"results/supervised_k{a.k}_w{'-'.join(map(str, a.wins))}_o{a.overlap}" + ("_cls" if a.pooling == "cls" else "")
+        a.out = f"results/supervised_k{a.k}_w{'-'.join(map(str, a.wins))}_o{a.overlap}" + ("_cls" if a.pooling == "cls" else "") + ("_rope" if a.rope else "")
     out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
     for name in names:
         f = out / (name.replace("/", "__") + ".json")

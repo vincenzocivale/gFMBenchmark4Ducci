@@ -1,0 +1,111 @@
+{
+ "dataset": "iPro-WAEL/Promoter_Hela-S3",
+ "MCC": 0.8753992992374754,
+ "AUROC": 0.984813626205555,
+ "F1": 0.9376682099726827,
+ "Accuracy": 0.9376702997275205,
+ "best_val_MCC": 0.8876102533945165,
+ "epochs_run": 15,
+ "n_train": 11736,
+ "n_test": 2936,
+ "n_classes": 2,
+ "n_params": 113858,
+ "seconds": 22.7,
+ "history": [
+  {
+   "epoch": 0,
+   "train_loss_last": 0.1432933509349823,
+   "val_MCC": 0.8330494037478705
+  },
+  {
+   "epoch": 1,
+   "train_loss_last": 0.16363567113876343,
+   "val_MCC": 0.8705281090289608
+  },
+  {
+   "epoch": 2,
+   "train_loss_last": 0.13285166025161743,
+   "val_MCC": 0.8599630856472302
+  },
+  {
+   "epoch": 3,
+   "train_loss_last": 0.17232398688793182,
+   "val_MCC": 0.8722633303907418
+  },
+  {
+   "epoch": 4,
+   "train_loss_last": 0.07796115428209305,
+   "val_MCC": 0.8876102533945165
+  },
+  {
+   "epoch": 5,
+   "train_loss_last": 0.15241001546382904,
+   "val_MCC": 0.8790574769769696
+  },
+  {
+   "epoch": 6,
+   "train_loss_last": 0.15367159247398376,
+   "val_MCC": 0.8629235426640915
+  },
+  {
+   "epoch": 7,
+   "train_loss_last": 0.11581405252218246,
+   "val_MCC": 0.8620114723206349
+  },
+  {
+   "epoch": 8,
+   "train_loss_last": 0.10757986456155777,
+   "val_MCC": 0.8590531932238973
+  },
+  {
+   "epoch": 9,
+   "train_loss_last": 0.13426442444324493,
+   "val_MCC": 0.8448612203364083
+  },
+  {
+   "epoch": 10,
+   "train_loss_last": 0.16385912895202637,
+   "val_MCC": 0.84371189550589
+  },
+  {
+   "epoch": 11,
+   "train_loss_last": 0.10763966292142868,
+   "val_MCC": 0.8172471701716914
+  },
+  {
+   "epoch": 12,
+   "train_loss_last": 0.13625124096870422,
+   "val_MCC": 0.8250232161342103
+  },
+  {
+   "epoch": 13,
+   "train_loss_last": 0.12050093710422516,
+   "val_MCC": 0.8552070803148037
+  },
+  {
+   "epoch": 14,
+   "train_loss_last": 0.09113886207342148,
+   "val_MCC": 0.8393313975677751
+  }
+ ],
+ "config": {
+  "cgr_root": "../genome-cgr-embedding",
+  "data_root": "data/dna_foundation_benchmark",
+  "out": "results/supervised_k4_w64_o0.3_cls_rope",
+  "pooling": "cls",
+  "rope": true,
+  "datasets": null,
+  "k": 4,
+  "wins": [
+   64
+  ],
+  "overlap": 0.3,
+  "de": 128,
+  "dk": 64,
+  "epochs": 100,
+  "patience": 10,
+  "bs": 256,
+  "lr": 0.001,
+  "seed": 42
+ }
+}

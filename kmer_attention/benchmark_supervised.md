@@ -97,7 +97,38 @@ One 256 channel with CLS matches the two-channel model at half the parameters; w
 neither the second channel nor the pooling matter. On sequences ≥ 400 bp, where windows are many, k-mer attention is
 below every baseline, the 6-mer RF included.
 
+## Single channel with CLS and RoPE
+
+Same as above plus `--rope` (RoPE over window positions, no extra parameters), run on 2026-11-27 on an RTX 3070
+Laptop (30 min each). [`w64`](../results/supervised_k4_w64_o0.3_cls_rope/summary.csv),
+[`w256`](../results/supervised_k4_w256_o0.3_cls_rope/summary.csv).
+
+| | mean MCC | vs CLS, same window | vs two channels (0.511) | vs MLP 6-mer (0.529) |
+|---|---|---|---|---|
+| window 64, CLS + RoPE | 0.514 | +0.020, 25/57, p=0.63 | +0.003, p=0.55 | −0.015, 19/57, p=0.004 |
+| window 256, CLS + RoPE | 0.515 | +0.010, 29/57, p=0.17 | +0.004, p=0.18 | −0.014, 23/57, p=0.07 |
+
+| length | n | w64 RoPE | w256 RoPE | w64 CLS | w256 CLS | two channels | MLP 6-mer | CNN | MLP NTv3 |
+|---|---|---|---|---|---|---|---|---|---|
+| < 120 bp | 23 | 0.429 | 0.435 | 0.432 | 0.438 | 0.435 | 0.440 | 0.590 | 0.486 |
+| 120–400 bp | 13 | 0.638 | 0.646 | 0.640 | 0.645 | 0.641 | 0.686 | 0.654 | 0.704 |
+| ≥ 400 bp | 21 | 0.531 | 0.521 | 0.472 | 0.493 | 0.513 | 0.529 | 0.565 | 0.656 |
+
+| splice | w64 RoPE | w256 RoPE | w64 CLS | w256 CLS | MLP 6-mer | CNN | MLP NTv3 |
+|---|---|---|---|---|---|---|---|
+| acceptors | 0.510 | 0.549 | 0.337 | 0.459 | 0.469 | 0.607 | 0.799 |
+| donors | 0.484 | 0.547 | 0.294 | 0.302 | 0.485 | 0.605 | 0.800 |
+| splice_site_type_DNABERT | 0.563 | 0.273 | 0.164 | 0.244 | 0.254 | 0.348 | 0.634 |
+| splice_site_type_NT | 0.578 | 0.343 | 0.212 | 0.310 | 0.207 | 0.276 | 0.618 |
+
+RoPE changes nothing below 400 bp (one or few windows) and lifts sequences ≥ 400 bp to the 6-mer MLP level
+(window 64: 0.472 → 0.531). The gain is mostly splice: on `splice_site_type_*` window 64 with RoPE goes from about
+0.2 to 0.56–0.58, well above the CNN (0.28–0.35) and close to NTv3 (0.62–0.63); window 256 yields only one or two
+windows on these 400 bp sequences and gains little. Positional resolution matters: below 120 bp every variant has a
+single window, so position is absent and the gap to the CNN (0.43 vs 0.59) stays.
+
 Open points:
-- No positional encoding across windows: with mean pooling the representation ignores window order.
+- Smaller windows (16–32, k=3) to bring positions into short sequences.
+- Multi-scale: concatenate channels with different windows or k instead of averaging them.
 - Next check: the same supervised training without attention (windowed k-mer frequencies → MLP → same head) and a small
   one-hot CNN, to isolate what windows and attention add.
