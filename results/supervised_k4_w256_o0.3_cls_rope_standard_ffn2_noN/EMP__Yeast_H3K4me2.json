@@ -1,0 +1,95 @@
+{
+ "dataset": "EMP/Yeast_H3K4me2",
+ "MCC": 0.2651307879419235,
+ "AUROC": 0.6897654616501615,
+ "F1": 0.6169136641380824,
+ "Accuracy": 0.6580119500271592,
+ "best_val_MCC": 0.2782419966014541,
+ "epochs_run": 11,
+ "n_train": 21478,
+ "n_test": 9205,
+ "n_classes": 2,
+ "n_params": 132802,
+ "seconds": 3.5,
+ "history": [
+  {
+   "epoch": 0,
+   "train_loss_last": 0.6243393421173096,
+   "val_MCC": 0.2782419966014541
+  },
+  {
+   "epoch": 1,
+   "train_loss_last": 0.6612818837165833,
+   "val_MCC": 0.2750724737026782
+  },
+  {
+   "epoch": 2,
+   "train_loss_last": 0.5913978815078735,
+   "val_MCC": 0.2594844493317772
+  },
+  {
+   "epoch": 3,
+   "train_loss_last": 0.5961422920227051,
+   "val_MCC": 0.24676200095699652
+  },
+  {
+   "epoch": 4,
+   "train_loss_last": 0.5893721580505371,
+   "val_MCC": 0.230176528614647
+  },
+  {
+   "epoch": 5,
+   "train_loss_last": 0.4960653483867645,
+   "val_MCC": 0.21712848589191455
+  },
+  {
+   "epoch": 6,
+   "train_loss_last": 0.5774335265159607,
+   "val_MCC": 0.22968104509354517
+  },
+  {
+   "epoch": 7,
+   "train_loss_last": 0.4663121700286865,
+   "val_MCC": 0.2403759633589808
+  },
+  {
+   "epoch": 8,
+   "train_loss_last": 0.42927485704421997,
+   "val_MCC": 0.23179429175975233
+  },
+  {
+   "epoch": 9,
+   "train_loss_last": 0.5271536111831665,
+   "val_MCC": 0.24217396102815403
+  },
+  {
+   "epoch": 10,
+   "train_loss_last": 0.4986756443977356,
+   "val_MCC": 0.2069501809193399
+  }
+ ],
+ "config": {
+  "cgr_root": "../genome-cgr-embedding",
+  "data_root": "data/dna_foundation_benchmark",
+  "out": "results/supervised_k4_w256_o0.3_cls_rope_standard_ffn2_noN",
+  "pooling": "cls",
+  "rope": true,
+  "freq_transform": "standard",
+  "no_n": true,
+  "embed_mlp": false,
+  "ffn_mult": 2,
+  "datasets": null,
+  "k": 4,
+  "wins": [
+   256
+  ],
+  "overlap": 0.3,
+  "de": 128,
+  "dk": 64,
+  "epochs": 100,
+  "patience": 10,
+  "bs": 256,
+  "lr": 0.001,
+  "seed": 42
+ }
+}

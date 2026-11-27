@@ -1,0 +1,110 @@
+{
+ "dataset": "tf/Human_TFBS_3",
+ "MCC": 0.49007331465049947,
+ "AUROC": 0.8192646325429568,
+ "F1": 0.7427525994517938,
+ "Accuracy": 0.7435327725757817,
+ "best_val_MCC": 0.49595539388541104,
+ "epochs_run": 14,
+ "n_train": 14699,
+ "n_test": 6301,
+ "n_classes": 2,
+ "n_params": 132802,
+ "seconds": 2.4,
+ "history": [
+  {
+   "epoch": 0,
+   "train_loss_last": 0.4876789152622223,
+   "val_MCC": 0.46618773930453206
+  },
+  {
+   "epoch": 1,
+   "train_loss_last": 0.5749976634979248,
+   "val_MCC": 0.47794944556367036
+  },
+  {
+   "epoch": 2,
+   "train_loss_last": 0.4134065508842468,
+   "val_MCC": 0.465012299255257
+  },
+  {
+   "epoch": 3,
+   "train_loss_last": 0.44728702306747437,
+   "val_MCC": 0.49595539388541104
+  },
+  {
+   "epoch": 4,
+   "train_loss_last": 0.42233073711395264,
+   "val_MCC": 0.4628244040323016
+  },
+  {
+   "epoch": 5,
+   "train_loss_last": 0.41714009642601013,
+   "val_MCC": 0.48908946991318386
+  },
+  {
+   "epoch": 6,
+   "train_loss_last": 0.47174009680747986,
+   "val_MCC": 0.46972872509532215
+  },
+  {
+   "epoch": 7,
+   "train_loss_last": 0.3894991874694824,
+   "val_MCC": 0.44695443174906824
+  },
+  {
+   "epoch": 8,
+   "train_loss_last": 0.406766802072525,
+   "val_MCC": 0.4694155615583995
+  },
+  {
+   "epoch": 9,
+   "train_loss_last": 0.4001998007297516,
+   "val_MCC": 0.4494328096916717
+  },
+  {
+   "epoch": 10,
+   "train_loss_last": 0.41308894753456116,
+   "val_MCC": 0.4544726681220138
+  },
+  {
+   "epoch": 11,
+   "train_loss_last": 0.4607369303703308,
+   "val_MCC": 0.44770027045543004
+  },
+  {
+   "epoch": 12,
+   "train_loss_last": 0.38847535848617554,
+   "val_MCC": 0.39456110978275544
+  },
+  {
+   "epoch": 13,
+   "train_loss_last": 0.5054839253425598,
+   "val_MCC": 0.40836325333963375
+  }
+ ],
+ "config": {
+  "cgr_root": "../genome-cgr-embedding",
+  "data_root": "data/dna_foundation_benchmark",
+  "out": "results/supervised_k4_w256_o0.3_cls_rope_standard_ffn2_noN",
+  "pooling": "cls",
+  "rope": true,
+  "freq_transform": "standard",
+  "no_n": true,
+  "embed_mlp": false,
+  "ffn_mult": 2,
+  "datasets": null,
+  "k": 4,
+  "wins": [
+   256
+  ],
+  "overlap": 0.3,
+  "de": 128,
+  "dk": 64,
+  "epochs": 100,
+  "patience": 10,
+  "bs": 256,
+  "lr": 0.001,
+  "seed": 42
+ }
+}

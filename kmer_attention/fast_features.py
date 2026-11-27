@@ -93,6 +93,27 @@ def to_device_if_fits(chans : list[dict], device, max_bytes=2e9) -> list[dict]:
     return [{k: v.to(device) for k, v in ch.items()} for ch in chans]
 
 
+@torch.no_grad()
+def fit_standardizer(chans : list[dict], idx, chunk=1024) -> list[tuple[torch.Tensor, torch.Tensor]]:
+    # per-k-mer mean and std over the real windows of rows idx (as StandardScaler: population std, 0 → 1)
+    stats = []
+    for ch in chans:
+        f, nsl = ch["feats"], ch["nslices"]
+        idx_t = torch.as_tensor(idx, device=f.device)
+        s1 = torch.zeros(f.shape[-1], dtype=torch.float64, device=f.device); s2 = torch.zeros_like(s1); cnt = 0
+        for i in range(0, len(idx_t), chunk):
+            j = idx_t[i:i + chunk]
+            x = f[j].double()
+            m = (torch.arange(f.shape[1], device=f.device)[None] < nsl[j][:, None])[..., None]
+            x = x * m
+            s1 += x.sum((0, 1)); s2 += (x * x).sum((0, 1)); cnt += int(m.sum())
+        mean = s1 / cnt
+        std = (s2 / cnt - mean * mean).clamp(min=0).sqrt()
+        std = torch.where(std < 10 * torch.finfo(torch.float64).eps, torch.ones_like(std), std)
+        stats.append((mean.float(), std.float()))
+    return stats
+
+
 def get_batch(chans : list[dict], idx, device) -> dict:
     # rows idx of a featurized dataset → same keys as pad_kmer_examples (feats float32, attn_mask, nslices) on device
     # idx on the same device as the features

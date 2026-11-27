@@ -151,8 +151,29 @@ One change each on top of window 256 + CLS + RoPE (0.515), run on 2026-11-27 on 
   of these datasets scaling the frequencies by 625 (`--freq-transform scale`) removed the collapse, not yet run on the
   57 datasets.
 
+## Preprocessing aligned with the paper (no N, StandardScaler)
+
+As in genome-cgr-embedding: N bases dropped and k-mers over A, C, G, T (`--no-n`, 256 4-mers instead of 625), and a
+per-k-mer StandardScaler fitted on the training windows (`--freq-transform standard`), as the paper's MLP and linear
+probes do. Window 256 + CLS + RoPE, run on 2026-11-27 on an RTX 3070 Laptop (6–8 min each). No collapse in any run.
+
+| variant | params | mean MCC | vs base std | < 120 bp | 120–400 bp | ≥ 400 bp |
+|---|---|---|---|---|---|---|
+| base | 66,626 | 0.511 | | 0.423 | 0.654 | 0.520 |
+| + embedding MLP | 83,394 | 0.524 | +0.012, 42/57, p=8e-4 | 0.430 | 0.668 | 0.537 |
+| + FFN (`--ffn-mult 2`) | 132,802 | 0.521 | +0.009, 37/57, p=0.011 | 0.426 | 0.660 | 0.538 |
+| MLP 6-mer (paper) | | 0.529 | | 0.440 | 0.686 | 0.529 |
+| CNN | 174,082 | 0.595 | | 0.590 | 0.654 | 0.565 |
+
+- The collapse of the deeper variants was the input scale: with standardized inputs both train on every dataset.
+- On the base, which never collapsed, the aligned preprocessing is not better than raw frequencies (0.511 vs 0.515,
+  14/57, p=0.004).
+- Embedding MLP and FFN help by the same amount (FFN vs embedding MLP: −0.003, 19/57, p=0.07), and their
+  per-dataset gains over the base are strongly correlated (r = 0.77).
+- The embedding MLP is level with the 6-mer MLP (p=0.23) with 4-mers and 83k parameters, and above it on sequences
+  ≥ 400 bp. Below 120 bp (one window) the gap to the CNN (0.43 vs 0.59) stays.
+
 Open points:
-- Collapse of the deeper variants (input scale).
 - Smaller windows (16–32, k=3) to bring positions into short sequences.
 - Multi-scale: concatenate channels with different windows or k instead of averaging them.
 - Next check: the same supervised training without attention (windowed k-mer frequencies → MLP → same head) and a small

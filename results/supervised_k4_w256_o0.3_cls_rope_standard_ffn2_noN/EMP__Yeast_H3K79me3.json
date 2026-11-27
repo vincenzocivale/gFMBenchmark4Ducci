@@ -1,0 +1,115 @@
+{
+ "dataset": "EMP/Yeast_H3K79me3",
+ "MCC": 0.553018039359917,
+ "AUROC": 0.8504287454193291,
+ "F1": 0.7743784809109222,
+ "Accuracy": 0.7773925104022191,
+ "best_val_MCC": 0.5629035379952542,
+ "epochs_run": 15,
+ "n_train": 20185,
+ "n_test": 8652,
+ "n_classes": 2,
+ "n_params": 132802,
+ "seconds": 3.8,
+ "history": [
+  {
+   "epoch": 0,
+   "train_loss_last": 0.5098521113395691,
+   "val_MCC": 0.5319524989694345
+  },
+  {
+   "epoch": 1,
+   "train_loss_last": 0.4937690198421478,
+   "val_MCC": 0.5607069653978379
+  },
+  {
+   "epoch": 2,
+   "train_loss_last": 0.5135712623596191,
+   "val_MCC": 0.548406644431978
+  },
+  {
+   "epoch": 3,
+   "train_loss_last": 0.5286111831665039,
+   "val_MCC": 0.5523046322437267
+  },
+  {
+   "epoch": 4,
+   "train_loss_last": 0.45306482911109924,
+   "val_MCC": 0.5629035379952542
+  },
+  {
+   "epoch": 5,
+   "train_loss_last": 0.49095407128334045,
+   "val_MCC": 0.5556639821959912
+  },
+  {
+   "epoch": 6,
+   "train_loss_last": 0.3995104432106018,
+   "val_MCC": 0.5329321915960173
+  },
+  {
+   "epoch": 7,
+   "train_loss_last": 0.452382355928421,
+   "val_MCC": 0.5395066385501661
+  },
+  {
+   "epoch": 8,
+   "train_loss_last": 0.39829471707344055,
+   "val_MCC": 0.5566638577568245
+  },
+  {
+   "epoch": 9,
+   "train_loss_last": 0.31687209010124207,
+   "val_MCC": 0.5446764399767011
+  },
+  {
+   "epoch": 10,
+   "train_loss_last": 0.4171516001224518,
+   "val_MCC": 0.5331339708414339
+  },
+  {
+   "epoch": 11,
+   "train_loss_last": 0.3168802261352539,
+   "val_MCC": 0.5339454071453118
+  },
+  {
+   "epoch": 12,
+   "train_loss_last": 0.3654164969921112,
+   "val_MCC": 0.5310486164059873
+  },
+  {
+   "epoch": 13,
+   "train_loss_last": 0.29071059823036194,
+   "val_MCC": 0.5217482232349678
+  },
+  {
+   "epoch": 14,
+   "train_loss_last": 0.328368216753006,
+   "val_MCC": 0.5182590228101259
+  }
+ ],
+ "config": {
+  "cgr_root": "../genome-cgr-embedding",
+  "data_root": "data/dna_foundation_benchmark",
+  "out": "results/supervised_k4_w256_o0.3_cls_rope_standard_ffn2_noN",
+  "pooling": "cls",
+  "rope": true,
+  "freq_transform": "standard",
+  "no_n": true,
+  "embed_mlp": false,
+  "ffn_mult": 2,
+  "datasets": null,
+  "k": 4,
+  "wins": [
+   256
+  ],
+  "overlap": 0.3,
+  "de": 128,
+  "dk": 64,
+  "epochs": 100,
+  "patience": 10,
+  "bs": 256,
+  "lr": 0.001,
+  "seed": 42
+ }
+}

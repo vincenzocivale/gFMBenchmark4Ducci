@@ -85,13 +85,17 @@ class SLKTargs:
     overlap : float 
 
 class SLKT_tokenizer:
-    def __init__(self, base_tokenizer : PreTrainedTokenizer, slkts_args : list[SLKTargs], with_masking : bool = False):
+    def __init__(self, base_tokenizer : PreTrainedTokenizer, slkts_args : list[SLKTargs], with_masking : bool = False,
+                 skip_tokens : list[str] = ()):
+        # skip_tokens: extra tokens removed from the sequence and the k-mer vocab, like the special tokens
+        # (e.g. ["N"]: N bases dropped and k-mers over A, C, G, T only, as in the FCGR of genome-cgr-embedding)
         self.base_tokenizer = base_tokenizer
         self.with_masking = with_masking
 
         self.slkts_args = slkts_args
+        skip_ids = list(self.base_tokenizer.all_special_ids) + list(self.base_tokenizer.convert_tokens_to_ids(list(skip_tokens)))
         self.slkts = [SLKT(tokenizer = self.base_tokenizer,
-                          ids_tok_to_skip=self.base_tokenizer.all_special_ids,
+                          ids_tok_to_skip=skip_ids,
                           with_masking=with_masking,
                           **vars(slkt_args)) for slkt_args in self.slkts_args]
 

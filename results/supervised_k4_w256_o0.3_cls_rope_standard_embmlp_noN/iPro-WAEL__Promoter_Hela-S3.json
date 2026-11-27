@@ -1,0 +1,105 @@
+{
+ "dataset": "iPro-WAEL/Promoter_Hela-S3",
+ "MCC": 0.8853312534259274,
+ "AUROC": 0.985149585341045,
+ "F1": 0.9424239375614927,
+ "Accuracy": 0.9424386920980926,
+ "best_val_MCC": 0.8897336644104651,
+ "epochs_run": 13,
+ "n_train": 11736,
+ "n_test": 2936,
+ "n_classes": 2,
+ "n_params": 83394,
+ "seconds": 2.2,
+ "history": [
+  {
+   "epoch": 0,
+   "train_loss_last": 0.09310934692621231,
+   "val_MCC": 0.8842388518911617
+  },
+  {
+   "epoch": 1,
+   "train_loss_last": 0.17369695007801056,
+   "val_MCC": 0.8722937117261645
+  },
+  {
+   "epoch": 2,
+   "train_loss_last": 0.11014939844608307,
+   "val_MCC": 0.8897336644104651
+  },
+  {
+   "epoch": 3,
+   "train_loss_last": 0.10502150654792786,
+   "val_MCC": 0.867624700217643
+  },
+  {
+   "epoch": 4,
+   "train_loss_last": 0.023782195523381233,
+   "val_MCC": 0.8773424190800682
+  },
+  {
+   "epoch": 5,
+   "train_loss_last": 0.13254432380199432,
+   "val_MCC": 0.8697450726456258
+  },
+  {
+   "epoch": 6,
+   "train_loss_last": 0.07759352773427963,
+   "val_MCC": 0.8536162101281218
+  },
+  {
+   "epoch": 7,
+   "train_loss_last": 0.03662851080298424,
+   "val_MCC": 0.8555547759622284
+  },
+  {
+   "epoch": 8,
+   "train_loss_last": 0.05319909751415253,
+   "val_MCC": 0.8500901131127887
+  },
+  {
+   "epoch": 9,
+   "train_loss_last": 0.06158263608813286,
+   "val_MCC": 0.8466780238500852
+  },
+  {
+   "epoch": 10,
+   "train_loss_last": 0.09563494473695755,
+   "val_MCC": 0.8535369231298517
+  },
+  {
+   "epoch": 11,
+   "train_loss_last": 0.018146274611353874,
+   "val_MCC": 0.8471698939256751
+  },
+  {
+   "epoch": 12,
+   "train_loss_last": 0.04541579633951187,
+   "val_MCC": 0.8570785999549222
+  }
+ ],
+ "config": {
+  "cgr_root": "../genome-cgr-embedding",
+  "data_root": "data/dna_foundation_benchmark",
+  "out": "results/supervised_k4_w256_o0.3_cls_rope_standard_embmlp_noN",
+  "pooling": "cls",
+  "rope": true,
+  "freq_transform": "standard",
+  "no_n": true,
+  "embed_mlp": true,
+  "ffn_mult": 0,
+  "datasets": null,
+  "k": 4,
+  "wins": [
+   256
+  ],
+  "overlap": 0.3,
+  "de": 128,
+  "dk": 64,
+  "epochs": 100,
+  "patience": 10,
+  "bs": 256,
+  "lr": 0.001,
+  "seed": 42
+ }
+}

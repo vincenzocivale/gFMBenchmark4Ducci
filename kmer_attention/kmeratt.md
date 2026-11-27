@@ -33,6 +33,8 @@ ex = tokenizer.encode_kmers(list("ACGT..."))
 - PAD and all special tokens are removed before windowing; the k-mer vocab is built from the remaining tokens (`V` = 5 for `NTv3Tokenizer`: A, T, C, G, N).
 - Windows: full windows with step `win_size * (1 - overlap)`, plus a tail window if the remainder is ≥ `win_size / 2`.
 - k-mer order: `tokenizer.slkts[c].kmerfreq.kmers`.
+- `SLKT_tokenizer(..., skip_tokens=["N"])`: N bases are dropped like special tokens and the k-mers run over A, C, G, T
+  only (`4^k`, 256 for k=4), as in the FCGR of genome-cgr-embedding.
 
 **Notes**
 - Without `include_softmasked_tokens`, lowercase bases become `<unk>` (as in NTv3) and SLKT drops them, since `<unk>` is a special token. E.g. a length-700 sequence with half lowercase characters gave `length` 335. If your data has lowercase bases, either enable soft-masked tokens or uppercase the sequences first.
@@ -84,7 +86,10 @@ GPU and padded once per dataset.
 chans = featurize(seqs, tokenizer)                 # one dict per channel: feats (N, S_max, nkmers) float16, nslices (N,)
 chans = to_device_if_fits(chans, "cuda")           # on the GPU if it fits, else kept in RAM
 batch = get_batch(chans, idx, "cuda")              # same keys as pad_kmer_examples
+stats = fit_standardizer(chans, train_idx)         # per-k-mer mean and std over the real training windows
 ```
+
+`fit_standardizer` matches sklearn's `StandardScaler` (population std, zero variance → scale 1) on the real windows.
 
 Checked bit-identical to `SLKT.transform` on samples of all 57 benchmark datasets and edge cases (lengths 0…k, around
 `win` and `win/2`, non-ACGT characters), for k = 3–5, windows 16–256, overlap 0–0.5. `budget` (bytes per chunk, default
