@@ -1,0 +1,115 @@
+{
+ "dataset": "iPro-WAEL/Promoter_Arabidopsis_TATA",
+ "MCC": 0.8081097370343228,
+ "AUROC": 0.9664429184195331,
+ "F1": 0.9040232617562108,
+ "Accuracy": 0.913937547600914,
+ "best_val_MCC": 0.815128891821874,
+ "epochs_run": 15,
+ "n_train": 3063,
+ "n_test": 1313,
+ "n_classes": 2,
+ "n_params": 149570,
+ "seconds": 0.6,
+ "history": [
+  {
+   "epoch": 0,
+   "train_loss_last": 0.22545678913593292,
+   "val_MCC": 0.7502391308505578
+  },
+  {
+   "epoch": 1,
+   "train_loss_last": 0.2408544421195984,
+   "val_MCC": 0.7819706086858796
+  },
+  {
+   "epoch": 2,
+   "train_loss_last": 0.11840201169252396,
+   "val_MCC": 0.8041702009367517
+  },
+  {
+   "epoch": 3,
+   "train_loss_last": 0.11940876394510269,
+   "val_MCC": 0.7674282669808539
+  },
+  {
+   "epoch": 4,
+   "train_loss_last": 0.0602724589407444,
+   "val_MCC": 0.815128891821874
+  },
+  {
+   "epoch": 5,
+   "train_loss_last": 0.008497275412082672,
+   "val_MCC": 0.7606466212774259
+  },
+  {
+   "epoch": 6,
+   "train_loss_last": 0.0027129938825964928,
+   "val_MCC": 0.7539368222536539
+  },
+  {
+   "epoch": 7,
+   "train_loss_last": 0.005429030861705542,
+   "val_MCC": 0.7659322319835437
+  },
+  {
+   "epoch": 8,
+   "train_loss_last": 0.0018310253508388996,
+   "val_MCC": 0.7666005571348212
+  },
+  {
+   "epoch": 9,
+   "train_loss_last": 0.00356875522993505,
+   "val_MCC": 0.7674282669808539
+  },
+  {
+   "epoch": 10,
+   "train_loss_last": 0.037124425172805786,
+   "val_MCC": 0.7551354115022316
+  },
+  {
+   "epoch": 11,
+   "train_loss_last": 0.024451470002532005,
+   "val_MCC": 0.7708274070732474
+  },
+  {
+   "epoch": 12,
+   "train_loss_last": 0.010246053338050842,
+   "val_MCC": 0.7708274070732474
+  },
+  {
+   "epoch": 13,
+   "train_loss_last": 0.002210850827395916,
+   "val_MCC": 0.7595860180645229
+  },
+  {
+   "epoch": 14,
+   "train_loss_last": 0.005906124599277973,
+   "val_MCC": 0.7773575908624445
+  }
+ ],
+ "config": {
+  "cgr_root": "../genome-cgr-embedding",
+  "data_root": "data/dna_foundation_benchmark",
+  "out": "results/supervised_k4_w256_o0.3_cls_rope_standard_embmlp_ffn2_noN",
+  "pooling": "cls",
+  "rope": true,
+  "freq_transform": "standard",
+  "no_n": true,
+  "embed_mlp": true,
+  "ffn_mult": 2,
+  "datasets": null,
+  "k": 4,
+  "wins": [
+   256
+  ],
+  "overlap": 0.3,
+  "de": 128,
+  "dk": 64,
+  "epochs": 100,
+  "patience": 10,
+  "bs": 256,
+  "lr": 0.001,
+  "seed": 42
+ }
+}

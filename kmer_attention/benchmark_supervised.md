@@ -162,6 +162,7 @@ probes do. Window 256 + CLS + RoPE, run on 2026-11-27 on an RTX 3070 Laptop (6â€
 | base | 66,626 | 0.511 | | 0.423 | 0.654 | 0.520 |
 | + embedding MLP | 83,394 | 0.524 | +0.012, 42/57, p=8e-4 | 0.430 | 0.668 | 0.537 |
 | + FFN (`--ffn-mult 2`) | 132,802 | 0.521 | +0.009, 37/57, p=0.011 | 0.426 | 0.660 | 0.538 |
+| + embedding MLP + FFN | 149,570 | 0.526 | +0.015, 43/57, p=4e-4 | 0.427 | 0.675 | 0.543 |
 | MLP 6-mer (paper) | | 0.529 | | 0.440 | 0.686 | 0.529 |
 | CNN | 174,082 | 0.595 | | 0.590 | 0.654 | 0.565 |
 
@@ -170,6 +171,7 @@ probes do. Window 256 + CLS + RoPE, run on 2026-11-27 on an RTX 3070 Laptop (6â€
   14/57, p=0.004).
 - Embedding MLP and FFN help by the same amount (FFN vs embedding MLP: âˆ’0.003, 19/57, p=0.07), and their
   per-dataset gains over the base are strongly correlated (r = 0.77).
+- Both together add little over the embedding MLP alone (+0.002, 31/57, p=0.74) for 66k more parameters.
 - The embedding MLP is level with the 6-mer MLP (p=0.23) with 4-mers and 83k parameters, and above it on sequences
   â‰¥ 400 bp. Below 120 bp (one window) the gap to the CNN (0.43 vs 0.59) stays.
 

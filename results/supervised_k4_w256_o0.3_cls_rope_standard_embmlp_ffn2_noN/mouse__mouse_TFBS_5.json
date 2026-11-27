@@ -1,0 +1,100 @@
+{
+ "dataset": "mouse/mouse_TFBS_5",
+ "MCC": 0.3909459470525043,
+ "AUROC": 0.7689360169159684,
+ "F1": 0.6947098224694788,
+ "Accuracy": 0.6950442477876106,
+ "best_val_MCC": 0.4216485616351684,
+ "epochs_run": 12,
+ "n_train": 13180,
+ "n_test": 5650,
+ "n_classes": 2,
+ "n_params": 149570,
+ "seconds": 2.1,
+ "history": [
+  {
+   "epoch": 0,
+   "train_loss_last": 0.6166477799415588,
+   "val_MCC": 0.360760682698682
+  },
+  {
+   "epoch": 1,
+   "train_loss_last": 0.5759498476982117,
+   "val_MCC": 0.4216485616351684
+  },
+  {
+   "epoch": 2,
+   "train_loss_last": 0.5952976942062378,
+   "val_MCC": 0.3627124757194282
+  },
+  {
+   "epoch": 3,
+   "train_loss_last": 0.4355810880661011,
+   "val_MCC": 0.3764010145058955
+  },
+  {
+   "epoch": 4,
+   "train_loss_last": 0.40273338556289673,
+   "val_MCC": 0.37483793961978396
+  },
+  {
+   "epoch": 5,
+   "train_loss_last": 0.41921767592430115,
+   "val_MCC": 0.34903334835799865
+  },
+  {
+   "epoch": 6,
+   "train_loss_last": 0.31252560019493103,
+   "val_MCC": 0.35014790087915776
+  },
+  {
+   "epoch": 7,
+   "train_loss_last": 0.18185733258724213,
+   "val_MCC": 0.3326220736177065
+  },
+  {
+   "epoch": 8,
+   "train_loss_last": 0.3453875780105591,
+   "val_MCC": 0.3171530351262221
+  },
+  {
+   "epoch": 9,
+   "train_loss_last": 0.15307489037513733,
+   "val_MCC": 0.3262894656053434
+  },
+  {
+   "epoch": 10,
+   "train_loss_last": 0.33397847414016724,
+   "val_MCC": 0.3182884805555652
+  },
+  {
+   "epoch": 11,
+   "train_loss_last": 0.17314769327640533,
+   "val_MCC": 0.31879717245945205
+  }
+ ],
+ "config": {
+  "cgr_root": "../genome-cgr-embedding",
+  "data_root": "data/dna_foundation_benchmark",
+  "out": "results/supervised_k4_w256_o0.3_cls_rope_standard_embmlp_ffn2_noN",
+  "pooling": "cls",
+  "rope": true,
+  "freq_transform": "standard",
+  "no_n": true,
+  "embed_mlp": true,
+  "ffn_mult": 2,
+  "datasets": null,
+  "k": 4,
+  "wins": [
+   256
+  ],
+  "overlap": 0.3,
+  "de": 128,
+  "dk": 64,
+  "epochs": 100,
+  "patience": 10,
+  "bs": 256,
+  "lr": 0.001,
+  "seed": 42
+ }
+}
