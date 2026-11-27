@@ -3,8 +3,9 @@
 Per dataset: MultiChannelKmerAttention + mean pooling + linear head, trained end-to-end on the train split
 (stratified 90/10 split for early stopping on validation MCC), evaluated once on the test split.
 Data loading and label encoding come from genome-cgr-embedding (src.data.loader), so rows and labels are the
-same as in the paper's RF results. One JSON per dataset (resumable); summary.csv joins the paper's 6-mer and
-NTv3 RF MCC from records_rf.csv (different protocol: frozen features + Random Forest).
+same as in the paper's results. One JSON per dataset (resumable); summary.csv joins the paper's MCC from
+camera_ready/ (results_k6.csv: frozen features + Random Forest; probe_standard_mlp_dataset.csv: frozen features + MLP,
+3 seeds) and comparison.csv gives mean ΔMCC, wins and paired Wilcoxon against each of them.
 """
 import argparse, json, sys, time
 from pathlib import Path
@@ -103,7 +104,7 @@ def main():
     p.add_argument("--cgr-root", default="/data2/home/vcivale/genome-cgr-embedding")
     p.add_argument("--data-root", default="/data2/home/vcivale/genome-cgr-embedding/data/dna_foundation_benchmark")
     p.add_argument("--out", default="results/supervised_k4_w64-256_o0.3")
-    p.add_argument("--datasets", nargs="*", help="default: the 57 datasets of records_rf.csv")
+    p.add_argument("--datasets", nargs="*", help="default: the 57 datasets of camera_ready/results_k6.csv")
     p.add_argument("--k", type=int, default=4)
     p.add_argument("--wins", type=int, nargs="+", default=[64, 256])
     p.add_argument("--overlap", type=float, default=0.3)
@@ -116,11 +117,8 @@ def main():
     p.add_argument("--seed", type=int, default=42)
     a = p.parse_args()
 
-    sys.path.insert(0, a.cgr_root)
-    from src.data.loader import load_dataset
-    records = pd.read_csv(Path(a.cgr_root) / "results/classification/records_rf.csv")
-    records = records[records.kmer_k6_MCC.notna() & records.fm_NTv3_650M_pre_MCC.notna()].set_index("dataset")
-    names = a.datasets or list(records.index)
+    base = load_baselines(a.cgr_root)
+    names = a.datasets or list(base.index)
     assert len(names) == 57 or a.datasets, f"expected the paper's 57 datasets, got {len(names)}"
 
     dev = "cuda" if torch.cuda.is_available() else "cpu"
@@ -131,18 +129,50 @@ def main():
         f = out / (name.replace("/", "__") + ".json")
         if f.exists():
             continue
+        sys.path.insert(0, a.cgr_root)
+        from src.data.loader import load_dataset
         r = run_dataset(name, a, tok, nkmers, load_dataset, dev)
         tmp = f.with_suffix(".tmp"); tmp.write_text(json.dumps(r, indent=1)); tmp.replace(f)
-        print(f"{name}: MCC {r['MCC']:.3f} (6-mer RF {records.loc[name, 'kmer_k6_MCC']:.3f}, "
-              f"NTv3 RF {records.loc[name, 'fm_NTv3_650M_pre_MCC']:.3f}) {r['epochs_run']} ep {r['seconds']}s", flush=True)
+        ref = ", ".join(f"{c} {base.loc[name, c]:.3f}" for c in ("RF 6-mer", "MLP 6-mer", "RF NTv3", "MLP NTv3"))
+        print(f"{name}: MCC {r['MCC']:.3f} ({ref}) {r['epochs_run']} ep {r['seconds']}s", flush=True)
 
+    write_summary(out, names, base)
+
+
+def load_baselines(cgr_root):
+    # paper results from camera_ready/ of genome-cgr-embedding → (dataset × "<probe> <representation>") MCC
+    cr = Path(cgr_root) / "camera_ready"
+    rf = pd.read_csv(cr / "results_k6.csv").pivot(index="dataset", columns="metodo", values="MCC")
+    rf = rf.rename(columns=lambda m: "RF " + RF_NAMES.get(m, m))
+    mlp = pd.read_csv(cr / "probe_standard_mlp_dataset.csv")
+    fm = mlp.pivot(index="dataset", columns="model", values="fm_embedding").rename(columns=lambda m: "MLP " + MLP_NAMES[m])
+    kmer = mlp.groupby("dataset").kmer.first().rename("MLP 6-mer")    # same 6-mer run repeated for every model
+    return pd.concat([rf, kmer, fm], axis=1)
+
+
+RF_NAMES = {"NTv3 (650M)": "NTv3", "Evo2 (1B)": "Evo2"}
+MLP_NAMES = {"InstaDeepAI/NTv3_650M_pre": "NTv3", "LongSafari/hyenadna-medium-160k-seqlen-hf": "HyenaDNA",
+             "evo2_1b_base": "Evo2", "kuleshov-group/caduceus-ph_seqlen-131k_d_model-256_n_layer-16": "Caduceus",
+             "zhihan1996/DNABERT-2-117M": "DNABERT-2"}
+
+
+def write_summary(out, names, base):
+    # summary.csv: our metrics + paper MCC per dataset; comparison.csv: mean ΔMCC, wins, paired Wilcoxon per baseline
+    from scipy.stats import wilcoxon
     rows = [json.loads((out / (n.replace("/", "__") + ".json")).read_text()) for n in names]
     s = pd.DataFrame([{k: r[k] for k in ("dataset", "MCC", "AUROC", "F1", "Accuracy", "epochs_run", "seconds")} for r in rows])
-    s["kmer_k6_RF_MCC"] = s.dataset.map(records.kmer_k6_MCC)
-    s["NTv3_650M_pre_RF_MCC"] = s.dataset.map(records.fm_NTv3_650M_pre_MCC)
+    s = s.join(base.add_suffix(" MCC"), on="dataset")
     s.to_csv(out / "summary.csv", index=False)
-    print("mean MCC  kmer-attention %.3f  6-mer RF %.3f  NTv3 RF %.3f  (n=%d)" %
-          (s.MCC.mean(), s.kmer_k6_RF_MCC.mean(), s.NTv3_650M_pre_RF_MCC.mean(), len(s)))
+
+    comp = []
+    for c in base.columns:
+        d = (s.MCC - s[c + " MCC"]).dropna()
+        comp.append({"baseline": c, "n": len(d), "baseline_mean_MCC": s[c + " MCC"].mean(), "mean_delta": d.mean(),
+                     "wins": int((d > 0).sum()), "wilcoxon_p": wilcoxon(d).pvalue})
+    comp = pd.DataFrame(comp).sort_values("baseline_mean_MCC")
+    comp.to_csv(out / "comparison.csv", index=False)
+    print(f"mean MCC kmer-attention {s.MCC.mean():.3f} (n={len(s)})")
+    print(comp.to_string(index=False, float_format="%.3g"))
 
 
 if __name__ == "__main__":

@@ -1,20 +1,22 @@
 # Supervised k-mer attention on the k-mer DNA benchmark
 
-Comparison of k-mer attention with 6-mer frequencies and NTv3 on the 57 classification datasets used in
+Comparison of k-mer attention with 6-mer frequencies and DNA foundation models on the 57 classification datasets used in
 "What DNA Foundation Models Learn Beyond Sequence Composition" (DNA Foundation Models Benchmark, Feng et al. 2025,
 official train/test splits). Run on 2026-11-22.
 
 ## Protocol
 
-| | k-mer attention (this run) | 6-mer, NTv3-650M-pre (paper results) |
-|---|---|---|
-| Training | end-to-end, supervised, one model per dataset | frozen features (6-mer frequencies; NTv3 last layer, mean pooled) |
-| Classifier | linear head on mean-pooled window outputs | Random Forest, grid search, 4-fold CV on train |
-| Model selection | early stopping on validation MCC (stratified 10% of train) | CV score (AUROC binary, accuracy multiclass) |
-| Test | MCC on the official test split, evaluated once | same |
+| | k-mer attention (this run) | RF probe (paper) | MLP probe (paper) |
+|---|---|---|---|
+| Features | learned end-to-end, one model per dataset | frozen: global 6-mer frequencies, or FM embedding (mean pooled) | same frozen features |
+| Classifier | linear head on mean-pooled window outputs | Random Forest, grid search | MLP 256→128, GELU, dropout 0.1, AdamW |
+| Model selection | early stopping on validation MCC (stratified 10% of train) | 4-fold CV on train (AUROC binary, accuracy multiclass) | early stopping on a 15% train holdout |
+| Seeds | 1 | 1 | 3 (mean) |
+| Test | MCC on the official test split, evaluated once | same | same |
 
-**The protocols differ** (end-to-end training vs frozen features + RF): the comparison says how the method does on
-these tasks, not that it is a better representation.
+**The protocols differ** (end-to-end training vs frozen features + probe): the comparison says how the method does on
+these tasks, not that it is a better representation. The MLP on 6-mer frequencies is the closest baseline: a small
+supervised network on composition features.
 
 - Model: `MultiChannelKmerAttention`, 2 channels, k=4, windows 64 and 256, overlap 0.3, `de=128`, `dk=64`,
   channels averaged by `kmer_att_mean_pooling`, then `nn.Linear(128, n_classes)`.
@@ -22,8 +24,9 @@ these tasks, not that it is a better representation.
 - Data and labels: loaded with `src.data.loader.load_dataset` of
   [genome-cgr-embedding](https://github.com/vincenzocivale/genome-cgr-embedding) (sequences uppercased), so rows and
   labels match the paper's results.
-- Baselines: `results/classification/records_rf.csv` of genome-cgr-embedding (`kmer_k6_MCC`,
-  `fm_NTv3_650M_pre_MCC`), not recomputed.
+- Baselines: `camera_ready/` of genome-cgr-embedding, not recomputed. `results_k6.csv` (RF: 6-mer, NTv3, HyenaDNA,
+  DNABERT-2, Caduceus, Evo2) and `probe_standard_mlp_dataset.csv` (MLP: same representations). Camera-ready MCC are
+  rounded to 3 decimals.
 
 ## Reproduce
 
@@ -35,40 +38,41 @@ python kmer_attention/bench_supervised.py \
 ```
 
 One JSON per dataset (test metrics, per-epoch history, config); existing files are skipped, so the run resumes.
-At the end `summary.csv` joins the paper's 6-mer and NTv3 MCC. Run on hal (1x A100 40GB), env `cgr_bench`
+At the end `summary.csv` joins the paper's MCC per dataset and `comparison.csv` gives mean ΔMCC, wins and paired
+Wilcoxon against each baseline; with all JSONs present the script only rebuilds these two files. Run on hal (1x A100 40GB), env `cgr_bench`
 (torch 2.8, transformers 5.3): ~2h10m for the 57 datasets. The k-mer windows are computed in the main process
 (~1.7 ms per sequence); forked DataLoader workers deadlocked on that machine.
 
 ## Results
 
-[`results/supervised_k4_w64-256_o0.3/summary.csv`](../results/supervised_k4_w64-256_o0.3/summary.csv)
+[`summary.csv`](../results/supervised_k4_w64-256_o0.3/summary.csv) (per dataset),
+[`comparison.csv`](../results/supervised_k4_w64-256_o0.3/comparison.csv) (all baselines).
+k-mer attention, supervised: mean test MCC **0.511** (n=57). Paired Wilcoxon signed-rank over the 57 datasets:
 
-| Mean test MCC (n=57) | |
-|---|---|
-| k-mer attention, supervised | **0.511** |
-| 6-mer RF | 0.500 |
-| NTv3-650M-pre RF | 0.562 |
+| vs | baseline mean MCC | mean ΔMCC | wins | p |
+|---|---|---|---|---|
+| RF 6-mer | 0.500 | +0.011 | 32/57 | 0.58 |
+| MLP 6-mer | 0.529 | −0.018 | 17/57 | 1.5e-3 |
+| RF NTv3 | 0.562 | −0.051 | 15/57 | 1.0e-4 |
+| MLP NTv3 | 0.598 | −0.087 | 4/57 | 2.2e-10 |
 
-Paired Wilcoxon signed-rank over the 57 datasets:
+Against the other FMs: above HyenaDNA, DNABERT-2 and Evo2 with both probes, above Caduceus RF (p=0.09), below
+Caduceus MLP (12/57, p=1e-3), level with HyenaDNA MLP.
 
-| vs | mean ΔMCC | wins | p |
-|---|---|---|---|
-| 6-mer RF | +0.011 | 32/57 | 0.57 |
-| NTv3 RF | −0.051 | 15/57 | 1.1e-4 |
-
-- Largest gains over 6-mer: `prom/promoter_*_70bps` (+0.21, +0.24), `splice/splice_site_type_*` (+0.21, +0.25),
-  `prom/promoter_*_300bps` (+0.16, +0.15), `iDNA_ABF/5mC` (+0.18), the `deep4mc` 4mC sets.
-- Largest losses: `genomic_benchmark/regulatory_region_type` (−0.24), `splice/donors` and `acceptors` (−0.18, −0.11),
-  `mouse/mouse_TFBS_4` (−0.17), `EMP/Yeast_H3K4me3` (−0.17), `EMP/Yeast_H4ac` (−0.13).
+- Largest gains over MLP 6-mer: `splice/splice_site_type_NT` (+0.25), `iDNA_ABF/5mC` (+0.15),
+  `splice/splice_site_type_DNABERT` (+0.13), `mouse/mouse_TFBS_3` (+0.07).
+- Largest losses: `genomic_benchmark/promoter_notata_251bps` (−0.15), `genomic_benchmark/enhancer_ensembl` (−0.12),
+  `splice/donors` and `virus/covid_variants` (−0.11), `EMP/Yeast_H4ac` and `EMP/Yeast_H3K4me3` (−0.09).
 
 ## Reading
 
-On average the method matches 6-mer frequencies and stays clearly below NTv3. The gains concentrate where the RF on
-6-mers is weak: very short sequences (41–101 bp) and multiclass splice tasks. On sequences of 41–101 bp the 256 window
-yields one window and the 64 window one or two, so attention over windows does little there. The gains likely come from
-supervised end-to-end training rather than from attention.
+The method is level with the RF on 6-mers but below the MLP on the same 6-mer frequencies, and clearly below NTv3 with
+either probe. The gains over the 6-mer RF on very short sequences (< 120 bp, n=23: 0.435 vs 0.399) disappear against
+the 6-mer MLP (0.440): they came from the RF being weak on sparse 6-mer counts, not from the windows or the attention.
+On those sequences the 256 window yields one window and the 64 window one or two, so attention over windows does
+little there.
 
 Open points:
 - No positional encoding across windows: with mean pooling the representation ignores window order.
-- Next check: the same supervised training without attention (k-mer frequencies → MLP → same head) to isolate what
-  attention adds.
+- Next check: the same supervised training without attention (windowed k-mer frequencies → MLP → same head) and a small
+  one-hot CNN, to isolate what windows and attention add.
