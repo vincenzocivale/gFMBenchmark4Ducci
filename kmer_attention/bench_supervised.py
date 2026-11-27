@@ -20,43 +20,50 @@ from sklearn.model_selection import train_test_split
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ntv3_tokenizer_asHF import NTv3Tokenizer
 from custom_tokenizers import SLKT_tokenizer, SLKTargs
-from custom_collators import pad_kmer_examples
-from kmer_attention import MultiChannelKmerAttention, kmer_att_mean_pooling, kmer_att_cls_pooling
+from fast_features import featurize, to_device_if_fits, get_batch
+from kmer_attention import MultiChannelKmerAttention, kmer_att_mean_pooling, kmer_att_cls_pooling, clr
 
 
 class Classifier(nn.Module):
-    def __init__(self, nkmers, n_classes, de=128, dk=64, pooling="mean", rope=False):
+    def __init__(self, nkmers, n_classes, de=128, dk=64, pooling="mean", rope=False, freq_transform="none",
+                 embed_mlp=False, ffn_mult=0):
         super().__init__()
         self.pooling = pooling
-        self.enc = MultiChannelKmerAttention(nkmers, de=de, dk=dk, use_cls=pooling == "cls", use_rope=rope)
+        self.freq_transform = freq_transform
+        self.enc = MultiChannelKmerAttention(nkmers, de=de, dk=dk, use_cls=pooling == "cls", use_rope=rope,
+                                             embed_mlp=embed_mlp, ffn_mult=ffn_mult)
         self.head = nn.Linear(de, n_classes)
 
     def forward(self, feats, attn_mask):
+        if self.freq_transform == "clr":
+            feats = [clr(f) for f in feats]
+        elif self.freq_transform == "scale":       # × number of k-mers: mean 1 per window instead of 1/V^k
+            feats = [f * f.shape[-1] for f in feats]
         out = self.enc(feats, attn_mask)
         pooled = kmer_att_cls_pooling(out) if self.pooling == "cls" else kmer_att_mean_pooling(out, attn_mask)
         return self.head(pooled)
 
 
-def encode_all(tok, seqs):
-    # one pass in the main process (~1.7 ms/seq; forked DataLoader workers deadlocked on hal), kept in RAM as float16
-    return [[f.half() for f in tok.encode_kmers(list(s))["feats"]] for s in seqs]
+def encode_all(tok, seqs, dev):
+    # batched k-mer windows on the GPU (fast_features, same values as SLKT.transform), padded once per dataset;
+    # kept on the GPU if they fit, else in RAM (float16)
+    return to_device_if_fits(featurize(seqs, tok, dev), dev, max_bytes=1.5e9)
 
 
-def batches(feats, y, idx, bs, shuffle, gen):
+def batches(chans, y, idx, bs, shuffle, gen, dev):
     if shuffle:
         idx = idx[torch.randperm(len(idx), generator=gen).numpy()]
     for i in range(0, len(idx), bs):
         j = idx[i:i + bs]
-        b = pad_kmer_examples([{"feats": [f.float() for f in feats[k]], "length": 0} for k in j])
-        yield b, torch.as_tensor(y[j])
+        yield get_batch(chans, torch.as_tensor(j, device=chans[0]["feats"].device), dev), torch.as_tensor(y[j])
 
 
 @torch.no_grad()
-def predict(model, feats, y, idx, bs, dev):
+def predict(model, chans, y, idx, bs, dev):
     model.eval()
     out = []
-    for b, _ in batches(feats, y, idx, bs, False, None):
-        out.append(torch.softmax(model([f.to(dev) for f in b["feats"]], [m.to(dev) for m in b["attn_mask"]]), -1).cpu())
+    for b, _ in batches(chans, y, idx, bs, False, None, dev):
+        out.append(torch.softmax(model(b["feats"], b["attn_mask"]), -1).cpu())
     return torch.cat(out).numpy()
 
 
@@ -72,18 +79,18 @@ def run_dataset(name, a, tok, nkmers, load_dataset, dev):
     root = Path(a.data_root) / name
     trs, ytr, tes, yte = load_dataset(str(root / "train.csv"), str(root / "test.csv"))
     n_classes = int(max(ytr.max(), yte.max()) + 1)
-    ftr, fte = encode_all(tok, trs), encode_all(tok, tes)
+    ftr, fte = encode_all(tok, trs, dev), encode_all(tok, tes, dev)
     fit_idx, val_idx = train_test_split(np.arange(len(ytr)), test_size=0.1, stratify=ytr, random_state=a.seed)
 
     torch.manual_seed(a.seed)
     gen = torch.Generator().manual_seed(a.seed)
-    model = Classifier(nkmers, n_classes, a.de, a.dk, a.pooling, a.rope).to(dev)
+    model = Classifier(nkmers, n_classes, a.de, a.dk, a.pooling, a.rope, a.freq_transform, a.embed_mlp, a.ffn_mult).to(dev)
     opt = torch.optim.AdamW(model.parameters(), lr=a.lr, weight_decay=0.01)
     best, best_state, bad, history = -2.0, None, 0, []
     for epoch in range(a.epochs):
         model.train()
-        for b, yb in batches(ftr, ytr, fit_idx, a.bs, True, gen):
-            loss = nn.functional.cross_entropy(model([f.to(dev) for f in b["feats"]], [m.to(dev) for m in b["attn_mask"]]), yb.to(dev))
+        for b, yb in batches(ftr, ytr, fit_idx, a.bs, True, gen, dev):
+            loss = nn.functional.cross_entropy(model(b["feats"], b["attn_mask"]), yb.to(dev))
             opt.zero_grad(); loss.backward(); opt.step()
         val_mcc = matthews_corrcoef(ytr[val_idx], predict(model, ftr, ytr, val_idx, a.bs, dev).argmax(1))
         history.append({"epoch": epoch, "train_loss_last": loss.item(), "val_MCC": float(val_mcc)})
@@ -106,9 +113,13 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("--cgr-root", default="/data2/home/vcivale/genome-cgr-embedding")
     p.add_argument("--data-root", default="/data2/home/vcivale/genome-cgr-embedding/data/dna_foundation_benchmark")
-    p.add_argument("--out", help="default: results/supervised_k<k>_w<wins>_o<overlap>[_cls][_rope]")
+    p.add_argument("--out", help="default: results/supervised_k<k>_w<wins>_o<overlap>[_cls][_rope][_<transform>][_embmlp][_ffn<m>]")
     p.add_argument("--pooling", choices=["mean", "cls"], default="mean")
     p.add_argument("--rope", action="store_true", help="RoPE over window positions")
+    p.add_argument("--freq-transform", choices=["none", "clr", "scale"], default="none",
+                   help="clr: centered log-ratio per window; scale: frequencies × number of k-mers")
+    p.add_argument("--embed-mlp", action="store_true", help="Linear-LayerNorm-GELU-Linear k-mer embedding")
+    p.add_argument("--ffn-mult", type=int, default=0, help="> 0: feed-forward block after the attention, hidden ffn_mult*de")
     p.add_argument("--datasets", nargs="*", help="default: the 57 datasets of camera_ready/results_k6.csv")
     p.add_argument("--k", type=int, default=4)
     p.add_argument("--wins", type=int, nargs="+", default=[64, 256])
@@ -130,7 +141,8 @@ def main():
     tok = SLKT_tokenizer(NTv3Tokenizer(), [SLKTargs(k=a.k, win_size=w, overlap=a.overlap) for w in a.wins])
     nkmers = [len(s.kmerfreq.kmers) for s in tok.slkts]
     if a.out is None:   # default args → results/supervised_k4_w64-256_o0.3, the original run
-        a.out = f"results/supervised_k{a.k}_w{'-'.join(map(str, a.wins))}_o{a.overlap}" + ("_cls" if a.pooling == "cls" else "") + ("_rope" if a.rope else "")
+        a.out = f"results/supervised_k{a.k}_w{'-'.join(map(str, a.wins))}_o{a.overlap}" + ("_cls" if a.pooling == "cls" else "") + ("_rope" if a.rope else "") \
+                + (f"_{a.freq_transform}" if a.freq_transform != "none" else "") + ("_embmlp" if a.embed_mlp else "") + (f"_ffn{a.ffn_mult}" if a.ffn_mult else "") 
     out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
     for name in names:
         f = out / (name.replace("/", "__") + ".json")

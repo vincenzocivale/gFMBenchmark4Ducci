@@ -71,6 +71,24 @@ x = kmer_att_mean_pooling(out, batch["attn_mask"])        # (B, de)
 - `kmer_att_mean_pooling` averages real windows per channel, then averages channels (quick solution for tests; all channels weigh the same).
 - `use_cls=True` (in `KmerAttention` and `MultiChannelKmerAttention`): a learned token is prepended to the embedded windows, always visible in the attention mask; the output becomes `(B, 1 + S, de)` with the CLS at index 0, read by `kmer_att_cls_pooling`. With the default `use_cls=False` the model is unchanged. Without RoPE the CLS summary is invariant to the order of the windows.
 - `use_rope=True`: RoPE (rotate-half, base 10000) on queries and keys, position = window index; no extra parameters. With the CLS, the CLS is at position 0 (unrotated) and the windows at 1…S, so CLS-window scores see the absolute window position and window-window scores the relative one. Positions count from the start of the sequence.
+- `embed_mlp=True`: the k-mer embedding is `Linear → LayerNorm → GELU → Linear` instead of a single `Linear`.
+- `ffn_mult=m` (> 0): pre-LN feed-forward block after the attention, `x + FFN(LN(x))`, hidden size `m * de`.
+- `clr(f)`: centered log-ratio of the frequencies per window, `log(f + eps) - mean`, `eps = 1/nkmers` by default.
+
+## Fast features
+
+[fast_features.py](fast_features.py): same values as `SLKT.transform` + `pad_kmer_examples`, computed in batches on the
+GPU and padded once per dataset.
+
+```python
+chans = featurize(seqs, tokenizer)                 # one dict per channel: feats (N, S_max, nkmers) float16, nslices (N,)
+chans = to_device_if_fits(chans, "cuda")           # on the GPU if it fits, else kept in RAM
+batch = get_batch(chans, idx, "cuda")              # same keys as pad_kmer_examples
+```
+
+Checked bit-identical to `SLKT.transform` on samples of all 57 benchmark datasets and edge cases (lengths 0…k, around
+`win` and `win/2`, non-ACGT characters), for k = 3–5, windows 16–256, overlap 0–0.5. `budget` (bytes per chunk, default
+64 MB) bounds the GPU memory: measured peak below 1 GB.
 
 ## Benchmark
 

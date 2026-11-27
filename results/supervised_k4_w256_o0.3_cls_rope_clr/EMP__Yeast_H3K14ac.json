@@ -1,0 +1,179 @@
+{
+ "dataset": "EMP/Yeast_H3K14ac",
+ "MCC": 0.31896055826730696,
+ "AUROC": 0.7152384542880945,
+ "F1": 0.657460757472967,
+ "Accuracy": 0.659707513867877,
+ "best_val_MCC": 0.3305679160932429,
+ "epochs_run": 28,
+ "n_train": 23133,
+ "n_test": 9915,
+ "n_classes": 2,
+ "n_params": 113858,
+ "seconds": 21.0,
+ "history": [
+  {
+   "epoch": 0,
+   "train_loss_last": 0.6599029898643494,
+   "val_MCC": 0.23478388245330115
+  },
+  {
+   "epoch": 1,
+   "train_loss_last": 0.6002582907676697,
+   "val_MCC": 0.2258369636743152
+  },
+  {
+   "epoch": 2,
+   "train_loss_last": 0.6071977615356445,
+   "val_MCC": 0.2869466459631015
+  },
+  {
+   "epoch": 3,
+   "train_loss_last": 0.5963951945304871,
+   "val_MCC": 0.27251632126408315
+  },
+  {
+   "epoch": 4,
+   "train_loss_last": 0.6076210737228394,
+   "val_MCC": 0.2591726760978212
+  },
+  {
+   "epoch": 5,
+   "train_loss_last": 0.6531023979187012,
+   "val_MCC": 0.30101437060360864
+  },
+  {
+   "epoch": 6,
+   "train_loss_last": 0.5949529409408569,
+   "val_MCC": 0.30457673941864205
+  },
+  {
+   "epoch": 7,
+   "train_loss_last": 0.6545093655586243,
+   "val_MCC": 0.2572768086590422
+  },
+  {
+   "epoch": 8,
+   "train_loss_last": 0.5746086835861206,
+   "val_MCC": 0.29934529261588616
+  },
+  {
+   "epoch": 9,
+   "train_loss_last": 0.6189032793045044,
+   "val_MCC": 0.28613852772274545
+  },
+  {
+   "epoch": 10,
+   "train_loss_last": 0.6250222325325012,
+   "val_MCC": 0.299773727373762
+  },
+  {
+   "epoch": 11,
+   "train_loss_last": 0.5638948678970337,
+   "val_MCC": 0.2763523112872598
+  },
+  {
+   "epoch": 12,
+   "train_loss_last": 0.5706567168235779,
+   "val_MCC": 0.2885683918593565
+  },
+  {
+   "epoch": 13,
+   "train_loss_last": 0.6080981492996216,
+   "val_MCC": 0.3038339740006629
+  },
+  {
+   "epoch": 14,
+   "train_loss_last": 0.5329598784446716,
+   "val_MCC": 0.31962506122884066
+  },
+  {
+   "epoch": 15,
+   "train_loss_last": 0.6332136392593384,
+   "val_MCC": 0.3109747445789365
+  },
+  {
+   "epoch": 16,
+   "train_loss_last": 0.4940933883190155,
+   "val_MCC": 0.287684389586267
+  },
+  {
+   "epoch": 17,
+   "train_loss_last": 0.5534477829933167,
+   "val_MCC": 0.3305679160932429
+  },
+  {
+   "epoch": 18,
+   "train_loss_last": 0.5504962801933289,
+   "val_MCC": 0.2864074392349211
+  },
+  {
+   "epoch": 19,
+   "train_loss_last": 0.5453481078147888,
+   "val_MCC": 0.2528860798067224
+  },
+  {
+   "epoch": 20,
+   "train_loss_last": 0.5130402445793152,
+   "val_MCC": 0.29312949726139476
+  },
+  {
+   "epoch": 21,
+   "train_loss_last": 0.43628498911857605,
+   "val_MCC": 0.2621087305255891
+  },
+  {
+   "epoch": 22,
+   "train_loss_last": 0.45665475726127625,
+   "val_MCC": 0.3026419478972783
+  },
+  {
+   "epoch": 23,
+   "train_loss_last": 0.46379998326301575,
+   "val_MCC": 0.3030465100513502
+  },
+  {
+   "epoch": 24,
+   "train_loss_last": 0.5217676758766174,
+   "val_MCC": 0.27834816971246407
+  },
+  {
+   "epoch": 25,
+   "train_loss_last": 0.5979123711585999,
+   "val_MCC": 0.2809857590668315
+  },
+  {
+   "epoch": 26,
+   "train_loss_last": 0.4077281355857849,
+   "val_MCC": 0.23279311809342454
+  },
+  {
+   "epoch": 27,
+   "train_loss_last": 0.45420193672180176,
+   "val_MCC": 0.26619530243341494
+  }
+ ],
+ "config": {
+  "cgr_root": "../genome-cgr-embedding",
+  "data_root": "data/dna_foundation_benchmark",
+  "out": "results/supervised_k4_w256_o0.3_cls_rope_clr",
+  "pooling": "cls",
+  "rope": true,
+  "freq_transform": "clr",
+  "embed_mlp": false,
+  "ffn_mult": 0,
+  "datasets": null,
+  "k": 4,
+  "wins": [
+   256
+  ],
+  "overlap": 0.3,
+  "de": 128,
+  "dk": 64,
+  "epochs": 100,
+  "patience": 10,
+  "bs": 256,
+  "lr": 0.001,
+  "seed": 42
+ }
+}

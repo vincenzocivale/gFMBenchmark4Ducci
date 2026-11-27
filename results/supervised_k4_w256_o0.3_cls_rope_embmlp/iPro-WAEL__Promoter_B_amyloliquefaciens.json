@@ -1,0 +1,99 @@
+{
+ "dataset": "iPro-WAEL/Promoter_B_amyloliquefaciens",
+ "MCC": 0.6138694108112589,
+ "AUROC": 0.8846058760123809,
+ "F1": 0.8043329396703155,
+ "Accuracy": 0.8050314465408805,
+ "best_val_MCC": 0.7750914565636567,
+ "epochs_run": 12,
+ "n_train": 1483,
+ "n_test": 636,
+ "n_classes": 2,
+ "n_params": 130626,
+ "seconds": 0.3,
+ "history": [
+  {
+   "epoch": 0,
+   "train_loss_last": 0.659486711025238,
+   "val_MCC": 0.574515373221565
+  },
+  {
+   "epoch": 1,
+   "train_loss_last": 0.36134183406829834,
+   "val_MCC": 0.7750914565636567
+  },
+  {
+   "epoch": 2,
+   "train_loss_last": 0.48154547810554504,
+   "val_MCC": 0.7593875187154422
+  },
+  {
+   "epoch": 3,
+   "train_loss_last": 0.37189164757728577,
+   "val_MCC": 0.7609784041678652
+  },
+  {
+   "epoch": 4,
+   "train_loss_last": 0.3560333847999573,
+   "val_MCC": 0.7454910570754363
+  },
+  {
+   "epoch": 5,
+   "train_loss_last": 0.27291399240493774,
+   "val_MCC": 0.6815524294962703
+  },
+  {
+   "epoch": 6,
+   "train_loss_last": 0.28134363889694214,
+   "val_MCC": 0.6657657690784861
+  },
+  {
+   "epoch": 7,
+   "train_loss_last": 0.4002731144428253,
+   "val_MCC": 0.6532995986398387
+  },
+  {
+   "epoch": 8,
+   "train_loss_last": 0.3433087170124054,
+   "val_MCC": 0.651806116016511
+  },
+  {
+   "epoch": 9,
+   "train_loss_last": 0.3568327724933624,
+   "val_MCC": 0.6149160943753246
+  },
+  {
+   "epoch": 10,
+   "train_loss_last": 0.25605857372283936,
+   "val_MCC": 0.6280413951782153
+  },
+  {
+   "epoch": 11,
+   "train_loss_last": 0.22974275052547455,
+   "val_MCC": 0.6122753656959306
+  }
+ ],
+ "config": {
+  "cgr_root": "../genome-cgr-embedding",
+  "data_root": "data/dna_foundation_benchmark",
+  "out": "results/supervised_k4_w256_o0.3_cls_rope_embmlp",
+  "pooling": "cls",
+  "rope": true,
+  "freq_transform": "none",
+  "embed_mlp": true,
+  "ffn_mult": 0,
+  "datasets": null,
+  "k": 4,
+  "wins": [
+   256
+  ],
+  "overlap": 0.3,
+  "de": 128,
+  "dk": 64,
+  "epochs": 100,
+  "patience": 10,
+  "bs": 256,
+  "lr": 0.001,
+  "seed": 42
+ }
+}

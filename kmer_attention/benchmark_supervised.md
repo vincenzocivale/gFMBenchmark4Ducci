@@ -38,6 +38,9 @@ python kmer_attention/bench_supervised.py \
 ```
 
 One JSON per dataset (test metrics, per-epoch history, config); existing files are skipped, so the run resumes.
+Since the runs below on the embedding MLP and the FFN, features come from [fast_features.py](fast_features.py) (batched
+on the GPU, padded once): same features, batches and results as before (checked on 4 datasets: identical MCC and
+per-epoch history), 2.5–4× faster per dataset.
 At the end `summary.csv` joins the paper's MCC per dataset and `comparison.csv` gives mean ΔMCC, wins and paired
 Wilcoxon against each baseline; with all JSONs present the script only rebuilds these two files. Run on hal (1x A100 40GB), env `cgr_bench`
 (torch 2.8, transformers 5.3): ~2h10m for the 57 datasets. The k-mer windows are computed in the main process
@@ -127,7 +130,29 @@ RoPE changes nothing below 400 bp (one or few windows) and lifts sequences ≥ 4
 windows on these 400 bp sequences and gains little. Positional resolution matters: below 120 bp every variant has a
 single window, so position is absent and the gap to the CNN (0.43 vs 0.59) stays.
 
+## Non-linearity on the frequencies (window 256, CLS + RoPE)
+
+One change each on top of window 256 + CLS + RoPE (0.515), run on 2026-11-27 on an RTX 3070 Laptop.
+
+| variant | flag | params | mean MCC | vs base | < 120 bp | 120–400 bp | ≥ 400 bp | MCC = 0 |
+|---|---|---|---|---|---|---|---|---|
+| base | | 113,858 | 0.515 | | 0.435 | 0.646 | 0.521 | — |
+| CLR frequencies | `--freq-transform clr` | 113,858 | 0.501 | −0.014, 14/57, p=2e-4 | 0.427 | 0.641 | 0.494 | — |
+| embedding MLP | `--embed-mlp` | 130,626 | 0.518 | +0.003, 39/57, p=3e-4 | 0.446 | 0.666 | 0.504 | 2 |
+| FFN after attention | `--ffn-mult 2` | 180,034 | 0.500 | −0.015, 32/57, p=0.33 | 0.434 | 0.607 | 0.505 | 3 |
+
+- CLR (eps = 1/625) is worse everywhere.
+- The embedding MLP wins on 2 datasets out of 3, mostly short and mid-length sequences, and is level with the 6-mer
+  MLP (p=0.49).
+- Both the embedding MLP and the FFN collapse on some datasets: training loss stuck at ln 2 from the first epoch,
+  constant predictions, test MCC 0 (embedding MLP: `splice/donors`, `EMP/Yeast_H3K4me3`; FFN: `splice/donors`,
+  `iDHS-EL/DNase_I`, `deep4mc/E.coli_4mC`). The base never collapsed. These zeros pull the means down; without them
+  the FFN is level with the base. Likely cause: the input scale (frequencies ~1/625, so `W·f` is ~5% of the bias); on 4
+  of these datasets scaling the frequencies by 625 (`--freq-transform scale`) removed the collapse, not yet run on the
+  57 datasets.
+
 Open points:
+- Collapse of the deeper variants (input scale).
 - Smaller windows (16–32, k=3) to bring positions into short sequences.
 - Multi-scale: concatenate channels with different windows or k instead of averaging them.
 - Next check: the same supervised training without attention (windowed k-mer frequencies → MLP → same head) and a small

@@ -14,10 +14,21 @@ def rope(x : torch.Tensor, base : float = 10000.0) -> torch.Tensor:
     return x * cos + torch.cat([-x2, x1], -1) * sin
 
 
+def clr(f : torch.Tensor, eps : float | None = None) -> torch.Tensor:
+    # f: (..., nkmers) frequencies → centered log-ratio over the last dim; eps defaults to 1/nkmers (uniform frequency)
+    eps = 1.0 / f.shape[-1] if eps is None else eps
+    lf = torch.log(f + eps)
+    return lf - lf.mean(-1, keepdim=True)
+
+
 class KmerAttention(nn.Module):
-    def __init__(self, nkmers : int, de : int, dk : int, use_cls : bool = False, use_rope : bool = False):
+    def __init__(self, nkmers : int, de : int, dk : int, use_cls : bool = False, use_rope : bool = False,
+                 embed_mlp : bool = False, ffn_mult : int = 0):
         super().__init__()
-        self.embed = nn.Linear(nkmers, de)
+        self.de = de
+        # embed_mlp: Linear → LayerNorm → GELU → Linear instead of a single Linear
+        self.embed = (nn.Sequential(nn.Linear(nkmers, de), nn.LayerNorm(de), nn.GELU(), nn.Linear(de, de))
+                      if embed_mlp else nn.Linear(nkmers, de))
         self.norm = nn.LayerNorm(de)
         self.Wq = nn.Linear(de, dk)
         self.Wk = nn.Linear(de, dk)
@@ -26,6 +37,9 @@ class KmerAttention(nn.Module):
         # learned token prepended to the embedded windows; created last so the other inits are unchanged
         self.cls = nn.Parameter(torch.randn(1, 1, de) * 0.02) if use_cls else None
         self.use_rope = use_rope
+        # ffn_mult > 0: pre-LN feed-forward block after the attention, hidden size ffn_mult * de
+        self.ffn = (nn.Sequential(nn.LayerNorm(de), nn.Linear(de, ffn_mult * de), nn.GELU(), nn.Linear(ffn_mult * de, de))
+                    if ffn_mult else None)
 
     def forward(self, x : torch.Tensor, attn_mask : torch.Tensor) -> torch.Tensor:
         # x: (B, S, nkmers), attn_mask: (B, 1, S) bool, True = real window
@@ -41,13 +55,15 @@ class KmerAttention(nn.Module):
         if self.use_rope:
             q, k = rope(q), rope(k)
         h = F.scaled_dot_product_attention(q, k, self.Wv(h), attn_mask=attn_mask)
-        return x + self.Wo(h)
+        x = x + self.Wo(h)
+        return x + self.ffn(x) if self.ffn is not None else x
 
 
 class MultiChannelKmerAttention(nn.Module):
-    def __init__(self, nkmers : list[int], de : int, dk : int, use_cls : bool = False, use_rope : bool = False):
+    def __init__(self, nkmers : list[int], de : int, dk : int, use_cls : bool = False, use_rope : bool = False,
+                 embed_mlp : bool = False, ffn_mult : int = 0):
         super().__init__()
-        self.channels = nn.ModuleList([KmerAttention(n, de, dk, use_cls, use_rope) for n in nkmers])
+        self.channels = nn.ModuleList([KmerAttention(n, de, dk, use_cls, use_rope, embed_mlp, ffn_mult) for n in nkmers])
 
     def forward(self, feats : list[torch.Tensor], attn_mask : list[torch.Tensor]) -> list[torch.Tensor]:
         if len(feats) != len(self.channels):
@@ -110,7 +126,7 @@ class KmerAttentionMLMHead(nn.Module):
         self.step = slkt_args.win_size - round(slkt_args.overlap * slkt_args.win_size)
         self.P = self.win + self.win // 2                   # extended last window is < 1.5 * win
         self.vocab_size = vocab_size
-        self.head = nn.Linear(kmer_att.embed.out_features, self.P * vocab_size)
+        self.head = nn.Linear(kmer_att.de, self.P * vocab_size)
 
     def forward(self, out : torch.Tensor, nslices : torch.Tensor, length : torch.Tensor) -> torch.Tensor:
         # out: (B, S, de) KmerAttention output → (B, L_max, V)
