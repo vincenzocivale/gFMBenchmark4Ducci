@@ -4,7 +4,7 @@ import torch.nn.functional as F
 
 
 class KmerAttention(nn.Module):
-    def __init__(self, nkmers : int, de : int, dk : int):
+    def __init__(self, nkmers : int, de : int, dk : int, use_cls : bool = False):
         super().__init__()
         self.embed = nn.Linear(nkmers, de)
         self.norm = nn.LayerNorm(de)
@@ -12,19 +12,25 @@ class KmerAttention(nn.Module):
         self.Wk = nn.Linear(de, dk)
         self.Wv = nn.Linear(de, dk)
         self.Wo = nn.Linear(dk, de)
+        # learned token prepended to the embedded windows; created last so the other inits are unchanged
+        self.cls = nn.Parameter(torch.randn(1, 1, de) * 0.02) if use_cls else None
 
     def forward(self, x : torch.Tensor, attn_mask : torch.Tensor) -> torch.Tensor:
         # x: (B, S, nkmers), attn_mask: (B, 1, S) bool, True = real window
+        # → (B, S, de), or (B, 1 + S, de) with the CLS output at index 0 if use_cls
         x = self.embed(x)                                   # (B, S, de)
+        if self.cls is not None:
+            x = torch.cat([self.cls.expand(x.shape[0], -1, -1), x], 1)
+            attn_mask = F.pad(attn_mask, (1, 0), value=True)
         h = self.norm(x)
         h = F.scaled_dot_product_attention(self.Wq(h), self.Wk(h), self.Wv(h), attn_mask=attn_mask)
-        return x + self.Wo(h)                               # (B, S, de)
+        return x + self.Wo(h)
 
 
 class MultiChannelKmerAttention(nn.Module):
-    def __init__(self, nkmers : list[int], de : int, dk : int):
+    def __init__(self, nkmers : list[int], de : int, dk : int, use_cls : bool = False):
         super().__init__()
-        self.channels = nn.ModuleList([KmerAttention(n, de, dk) for n in nkmers])
+        self.channels = nn.ModuleList([KmerAttention(n, de, dk, use_cls) for n in nkmers])
 
     def forward(self, feats : list[torch.Tensor], attn_mask : list[torch.Tensor]) -> list[torch.Tensor]:
         if len(feats) != len(self.channels):
@@ -45,6 +51,14 @@ def kmer_att_mean_pooling(out : torch.Tensor | list[torch.Tensor],
         pooled.append((x * valid).sum(1) / valid.sum(1).clamp(min=1))   # (B, de)
 
     return torch.stack(pooled).mean(0)                                  # (n_channels, B, de) → (B, de)
+
+
+def kmer_att_cls_pooling(out : torch.Tensor | list[torch.Tensor]) -> torch.Tensor:
+    # out: (B, 1 + S, de) from KmerAttention(use_cls=True) or list of them → (B, de) CLS output,
+    # averaged over channels as in kmer_att_mean_pooling
+    if not isinstance(out, list):
+        out = [out]
+    return torch.stack([x[:, 0] for x in out]).mean(0)
 
 
 def windows_to_positions(logits : torch.Tensor, nslices : torch.Tensor, length : torch.Tensor,

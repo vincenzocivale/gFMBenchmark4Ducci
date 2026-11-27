@@ -72,6 +72,31 @@ the 6-mer MLP (0.440): they came from the RF being weak on sparse 6-mer counts, 
 On those sequences the 256 window yields one window and the 64 window one or two, so attention over windows does
 little there.
 
+## Single channel with CLS pooling
+
+Same protocol, one channel only and CLS pooling (`--wins 64 --pooling cls`, `--wins 256 --pooling cls`; 113,858
+parameters for a binary task), run on 2026-11-27 on an RTX 3070 Laptop (30 and 23 min).
+[`w64`](../results/supervised_k4_w64_o0.3_cls/summary.csv), [`w256`](../results/supervised_k4_w256_o0.3_cls/summary.csv).
+
+| vs two channels, mean pooling (0.511) | mean MCC | mean ΔMCC | wins | p |
+|---|---|---|---|---|
+| window 64, CLS | 0.494 | −0.017 | 24/57 | 0.034 |
+| window 256, CLS | 0.505 | −0.006 | 31/57 | 0.94 |
+
+Mean test MCC by sequence length (CNN: [baseline_cnn](../baseline_cnn/README.md)):
+
+| length | n | w256 CLS | two channels | RF 6-mer | MLP 6-mer | CNN | RF NTv3 | MLP NTv3 |
+|---|---|---|---|---|---|---|---|---|
+| < 120 bp | 23 | 0.438 | 0.435 | 0.399 | 0.440 | 0.590 | 0.430 | 0.486 |
+| 120–400 bp | 13 | 0.645 | 0.641 | 0.617 | 0.686 | 0.654 | 0.700 | 0.704 |
+| ≥ 400 bp | 21 | 0.493 | 0.513 | 0.538 | 0.529 | 0.565 | 0.620 | 0.656 |
+| all | 57 | 0.505 | 0.511 | 0.500 | 0.529 | 0.595 | 0.562 | 0.598 |
+
+One 256 channel with CLS matches the two-channel model at half the parameters; window 256 beats window 64
+(+0.011, p=0.007), mostly on sequences ≥ 400 bp. Below 400 bp the variants are identical: one or few windows, so
+neither the second channel nor the pooling matter. On sequences ≥ 400 bp, where windows are many, k-mer attention is
+below every baseline, the 6-mer RF included.
+
 Open points:
 - No positional encoding across windows: with mean pooling the representation ignores window order.
 - Next check: the same supervised training without attention (windowed k-mer frequencies → MLP → same head) and a small

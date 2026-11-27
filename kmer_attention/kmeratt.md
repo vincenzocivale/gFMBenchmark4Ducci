@@ -18,6 +18,7 @@ sequence → SLKTCollator (calls SLKT_tokenizer.encode_kmers) → (MultiChannel)
 | `KmerAttention` | `kmer_attention.py` | one channel: `(B, S, nkmers)` → `(B, S, de)` |
 | `MultiChannelKmerAttention` | `kmer_attention.py` | list of channels → list of `(B, S_c, de)` |
 | `kmer_att_mean_pooling` | `kmer_attention.py` | masked mean over windows (and channels) → `(B, de)` |
+| `kmer_att_cls_pooling` | `kmer_attention.py` | CLS output (averaged over channels) → `(B, de)`, needs `use_cls=True` |
 
 ## Tokenizer
 
@@ -68,6 +69,7 @@ x = kmer_att_mean_pooling(out, batch["attn_mask"])        # (B, de)
 - `nkmers` per channel: `len(tokenizer.slkts[c].kmerfreq.kmers)`.
 - Outputs on padding windows are meaningless: ignore them via `attn_mask` / `nslices`.
 - `kmer_att_mean_pooling` averages real windows per channel, then averages channels (quick solution for tests; all channels weigh the same).
+- `use_cls=True` (in `KmerAttention` and `MultiChannelKmerAttention`): a learned token is prepended to the embedded windows, always visible in the attention mask; the output becomes `(B, 1 + S, de)` with the CLS at index 0, read by `kmer_att_cls_pooling`. With the default `use_cls=False` the model is unchanged. No positions yet, so the CLS summary is invariant to the order of the windows.
 
 ## Benchmark
 
