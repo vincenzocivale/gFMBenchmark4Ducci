@@ -171,7 +171,7 @@ def write_summary(out, names, base):
                      "wins": int((d > 0).sum()), "wilcoxon_p": wilcoxon(d).pvalue})
     comp = pd.DataFrame(comp).sort_values("baseline_mean_MCC")
     comp.to_csv(out / "comparison.csv", index=False)
-    print(f"mean MCC kmer-attention {s.MCC.mean():.3f} (n={len(s)})")
+    print(f"mean MCC {s.MCC.mean():.3f} (n={len(s)})")
     print(comp.to_string(index=False, float_format="%.3g"))
 
 
