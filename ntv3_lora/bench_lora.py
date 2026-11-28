@@ -46,7 +46,7 @@ def add_lora(model, r, alpha):
         p.requires_grad_(False)
     n = 0
     for name, mod in list(model.named_modules()):
-        if name.endswith(("query_head", "value_head")):
+        if r and name.endswith(("query_head", "value_head")):   # --rank 0: head-only control
             mod.linear = LoRALinear(mod.linear, r, alpha); n += 1
     return n
 
@@ -62,18 +62,34 @@ class Net(nn.Module):
     def __init__(self, emb, hidden, n_classes, dev):
         super().__init__()
         self.emb, self.dev = emb, dev
-        self.head = nn.Sequential(nn.LayerNorm(hidden), nn.Linear(hidden, n_classes)).to(dev)   # LayerNorm tames the outlier dims of the pooled vector
+        self.head = nn.Linear(hidden, n_classes).to(dev)
+        self.register_buffer("mu", torch.zeros(hidden, device=dev)); self.register_buffer("sd", torch.ones(hidden, device=dev))
 
-    def forward(self, seqs):
+    def forward(self, seqs, raw=False):
         with torch.autocast("cuda", dtype=torch.bfloat16, enabled=self.dev == "cuda"):
             p = pooled(self.emb, seqs, self.dev)
-        return self.head(p.float())
+        if raw:
+            return p.float()
+        return self.head((p.float() - self.mu) / self.sd)   # mu/sd: fixed per-feature standardizer (identity unless fitted)
+
+
+@torch.no_grad()
+def fit_standardizer(net, seqs, idx, bs):
+    # per-feature StandardScaler of the pooled frozen features on the training split (as the paper's probes): the raw features
+    # have a few outlier dimensions (~1000) that swamp the rest. Computed once at init (LoRA B=0), then fixed.
+    f = torch.cat([net(seqs[j], raw=True).cpu() for j in batches(idx, bs)])
+    net.mu.copy_(f.mean(0)); net.sd.copy_(f.std(0).clamp_min(1e-6))
+
+
+def batches(idx, bs, gen=None):   # gen given: shuffled
+    if gen is not None:
+        idx = idx[torch.randperm(len(idx), generator=gen).numpy()]
+    return [idx[i:i + bs] for i in range(0, len(idx), bs)]
 
 
 @torch.no_grad()
 def predict(net, seqs, idx, bs):
-    out = [torch.softmax(net(seqs[idx[i:i + bs]]), -1).cpu() for i in range(0, len(idx), bs)]
-    return torch.cat(out).numpy()
+    return torch.cat([torch.softmax(net(seqs[j]), -1).cpu() for j in batches(idx, bs)]).numpy()
 
 
 def run_dataset(name, a, emb, hidden, load_dataset, dev):
@@ -89,31 +105,33 @@ def run_dataset(name, a, emb, hidden, load_dataset, dev):
     for m in [m for m in emb.model.modules() if isinstance(m, LoRALinear)]:   # fresh LoRA for every dataset (same seed)
         nn.init.kaiming_uniform_(m.A, a=math.sqrt(5)); nn.init.zeros_(m.B)
     net = Net(emb, hidden, n_classes, dev)
+    fit_standardizer(net, trs, fit_idx, a.bs)
     lora = [p for n, p in emb.model.named_parameters() if p.requires_grad]
-    opt = torch.optim.AdamW([{"params": lora, "lr": a.lr}, {"params": net.head.parameters(), "lr": a.lr_head}], weight_decay=0.01)
+    groups = ([{"params": lora, "lr": a.lr}] if lora else []) + [{"params": net.head.parameters(), "lr": a.lr_head}]
+    opt = torch.optim.AdamW(groups, weight_decay=0.01)
+    spe = len(batches(fit_idx, a.bs))
+    epochs, step = max(a.epochs, math.ceil(a.target_steps / spe)), 0   # step-aware: small datasets get more epochs
     trainable = {**{n: p for n, p in emb.model.named_parameters() if p.requires_grad}, **{"head." + n: p for n, p in net.head.named_parameters()}}
     n_params = sum(p.numel() for p in trainable.values())
     best, best_state, bad, history = -2.0, None, 0, []
-    for epoch in range(a.epochs):
+    for epoch in range(epochs):
         te = time.time(); losses = []
-        perm = fit_idx[torch.randperm(len(fit_idx), generator=gen).numpy()]
-        for i in range(0, len(perm), a.bs):
-            j = perm[i:i + a.bs]
+        for j in batches(fit_idx, a.bs, gen):
             loss = nn.functional.cross_entropy(net(trs[j]), torch.as_tensor(ytr[j]).to(dev))
-            opt.zero_grad(); loss.backward(); opt.step(); losses.append(loss.item())
+            opt.zero_grad(); loss.backward(); opt.step(); losses.append(loss.item()); step += 1
         if dev == "cuda": torch.cuda.synchronize()
         tt = time.time() - te
         val_mcc = matthews_corrcoef(ytr[val_idx], predict(net, trs, val_idx, a.bs).argmax(1))
         history.append({"epoch": epoch, "train_loss_last": losses[-1], "train_loss": float(np.mean(losses)), "val_MCC": float(val_mcc),
                         "seq_per_s": len(fit_idx) / tt})
-        print(f"  epoch {epoch + 1}/{a.epochs} loss {np.mean(losses):.4f} val_MCC {val_mcc:.3f} {time.time() - te:.0f}s "
+        print(f"  epoch {epoch + 1}/{epochs} step {step} loss {np.mean(losses):.4f} val_MCC {val_mcc:.3f} {time.time() - te:.0f}s "
               f"{len(fit_idx) / tt:.1f} seq/s", flush=True)
         if val_mcc > best:
             best, bad = val_mcc, 0
             best_state = {k: v.detach().clone() for k, v in trainable.items()}
         else:
             bad += 1
-            if bad >= a.patience:
+            if bad >= a.patience and step >= a.min_steps:
                 break
     with torch.no_grad():
         for k, v in trainable.items():
@@ -144,6 +162,8 @@ def main():
     p.add_argument("--alpha", type=float, default=16)
     p.add_argument("--epochs", type=int, default=10)
     p.add_argument("--patience", type=int, default=2)
+    p.add_argument("--target-steps", type=int, default=1500, help="epochs = max(--epochs, ceil(target_steps / steps_per_epoch))")
+    p.add_argument("--min-steps", type=int, default=300, help="early stopping cannot trigger before this many optimizer steps")
     p.add_argument("--bs", type=int, default=32)
     p.add_argument("--lr", type=float, default=1e-4, help="LoRA")
     p.add_argument("--lr-head", type=float, default=1e-3)
@@ -155,7 +175,7 @@ def main():
     assert len(names) == 57 or a.datasets, f"expected the paper's 57 datasets, got {len(names)}"
     dev = "cuda" if torch.cuda.is_available() else "cpu"
     emb = load_ntv3(a.cgr_root)
-    print(f"LoRA on {add_lora(emb.model, a.rank, a.alpha)} projections (query_head, value_head)", flush=True)
+    print(f"LoRA on {add_lora(emb.model, a.rank, a.alpha)} projections (query_head, value_head); base training={emb.model.training}", flush=True)
     with torch.no_grad(), torch.autocast("cuda", dtype=torch.bfloat16, enabled=dev == "cuda"):
         hidden = pooled(emb, ["ACGT" * 8], dev).shape[-1]
     from src.data.loader import load_dataset
