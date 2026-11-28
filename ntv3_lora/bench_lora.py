@@ -62,7 +62,7 @@ class Net(nn.Module):
     def __init__(self, emb, hidden, n_classes, dev):
         super().__init__()
         self.emb, self.dev = emb, dev
-        self.head = nn.Linear(hidden, n_classes).to(dev)
+        self.head = nn.Sequential(nn.LayerNorm(hidden), nn.Linear(hidden, n_classes)).to(dev)   # LayerNorm tames the outlier dims of the pooled vector
 
     def forward(self, seqs):
         with torch.autocast("cuda", dtype=torch.bfloat16, enabled=self.dev == "cuda"):
