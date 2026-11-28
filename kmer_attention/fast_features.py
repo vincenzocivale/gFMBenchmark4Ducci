@@ -36,6 +36,7 @@ def transform_batch(slkt, ids : torch.Tensor, lengths : torch.Tensor) -> tuple[t
     B, L = ids.shape
     nsl = n_slices(lengths, win, slkt.overlap)                                       # (B,)
     S, P = int(nsl.max()), win + win // 2 - k + 1                                    # windows, k-mer starts per window
+    P = min(P, max(L, k) - k + 1)                                                    # no start lies beyond the longest sequence (huge windows)
 
     # k-mer code at every start position, -1 if it runs past the sequence end
     Lp = max(L, k)

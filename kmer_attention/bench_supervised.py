@@ -24,14 +24,32 @@ from fast_features import featurize, to_device_if_fits, get_batch, fit_standardi
 from kmer_attention import MultiChannelKmerAttention, kmer_att_mean_pooling, kmer_att_cls_pooling, clr
 
 
+class FlatChannel(nn.Module):
+    # no attention: window embedding + LayerNorm (as KmerAttention), windows flattened in order, Linear to de
+    def __init__(self, nkmers, s_max, de, embed_mlp):
+        super().__init__()
+        self.s_max = s_max
+        self.embed = (nn.Sequential(nn.Linear(nkmers, de), nn.LayerNorm(de), nn.GELU(), nn.Linear(de, de))
+                      if embed_mlp else nn.Linear(nkmers, de))
+        self.norm = nn.LayerNorm(de)
+        self.proj = nn.Linear(s_max * de, de)
+
+    def forward(self, x, attn_mask):
+        h = self.norm(self.embed(x)) * attn_mask[:, 0, :, None]            # padding windows zeroed
+        h = nn.functional.pad(h, (0, 0, 0, self.s_max - h.shape[1]))       # batch padded to the dataset's S_max
+        return self.proj(h.flatten(1))
+
+
 class Classifier(nn.Module):
     def __init__(self, nkmers, n_classes, de=128, dk=64, pooling="mean", rope=False, freq_transform="none",
-                 embed_mlp=False, ffn_mult=0, fusion="mean"):
+                 embed_mlp=False, ffn_mult=0, fusion="mean", s_max=None):
         super().__init__()
         self.pooling, self.fusion = pooling, fusion
         self.freq_transform = freq_transform
-        self.enc = MultiChannelKmerAttention(nkmers, de=de, dk=dk, use_cls=pooling == "cls", use_rope=rope,
-                                             embed_mlp=embed_mlp, ffn_mult=ffn_mult)
+        self.flat = s_max is not None            # s_max: windows per channel -> encoder without attention
+        self.enc = (nn.ModuleList([FlatChannel(n, s, de, embed_mlp) for n, s in zip(nkmers, s_max)]) if self.flat else
+                    MultiChannelKmerAttention(nkmers, de=de, dk=dk, use_cls=pooling == "cls", use_rope=rope,
+                                              embed_mlp=embed_mlp, ffn_mult=ffn_mult))
         self.head = nn.Linear(de * (len(nkmers) if fusion == "concat" else 1), n_classes)
         self.std_stats = None
 
@@ -50,6 +68,9 @@ class Classifier(nn.Module):
             feats = [clr(f) for f in feats]
         elif self.freq_transform == "scale":       # × number of k-mers: mean 1 per window instead of 1/V^k
             feats = [f * f.shape[-1] for f in feats]
+        if self.flat:
+            out = [ch(x, m) for ch, x, m in zip(self.enc, feats, attn_mask)]
+            return self.head(torch.cat(out, -1) if self.fusion == "concat" else torch.stack(out).mean(0))
         out = self.enc(feats, attn_mask)
         pooled = (kmer_att_cls_pooling(out, self.fusion) if self.pooling == "cls"
                   else kmer_att_mean_pooling(out, attn_mask, self.fusion))
@@ -97,7 +118,8 @@ def run_dataset(name, a, tok, nkmers, load_dataset, dev):
     torch.manual_seed(a.seed)
     gen = torch.Generator().manual_seed(a.seed)
     model = Classifier(nkmers, n_classes, a.de, a.dk, a.pooling, a.rope, a.freq_transform, a.embed_mlp, a.ffn_mult,
-                       a.fusion).to(dev)
+                       a.fusion, [int(max(f["nslices"].max(), g["nslices"].max())) for f, g in zip(ftr, fte)]
+                       if a.encoder == "flat" else None).to(dev)
     if a.freq_transform == "standard":            # fitted on the training windows only (fit_idx), as in the paper's probes
         model.set_standardizer(fit_standardizer(ftr, fit_idx))
     opt = torch.optim.AdamW(model.parameters(), lr=a.lr, weight_decay=0.01)
@@ -129,6 +151,8 @@ def main():
     p.add_argument("--cgr-root", default="/data2/home/vcivale/genome-cgr-embedding")
     p.add_argument("--data-root", default="/data2/home/vcivale/genome-cgr-embedding/data/dna_foundation_benchmark")
     p.add_argument("--out", help="default: results/supervised_k<k>_w<wins>_o<overlap>[_cls][_rope][_<transform>][_embmlp][_ffn<m>][_noN][_concat]")
+    p.add_argument("--encoder", choices=["attention", "flat"], default="attention",
+                   help="flat: no attention, per-channel window embedding, windows flattened + Linear (ignores --pooling, --rope)")
     p.add_argument("--pooling", choices=["mean", "cls"], default="mean")
     p.add_argument("--rope", action="store_true", help="RoPE over window positions")
     p.add_argument("--freq-transform", choices=["none", "clr", "scale", "standard"], default="none",
@@ -165,9 +189,10 @@ def main():
     if a.out is None:   # default args → results/supervised_k4_w64-256_o0.3, the original run
         j = lambda v: "-".join(map(str, dict.fromkeys(v)))    # single value if all channels share it
         a.out = f"results/supervised_k{j(ks)}_w{'-'.join(map(str, a.wins))}_o{j(ovs)}" + ("_cls" if a.pooling == "cls" else "") + ("_rope" if a.rope else "") \
-                + (f"_{a.freq_transform}" if a.freq_transform != "none" else "") + ("_embmlp" if a.embed_mlp else "") + (f"_ffn{a.ffn_mult}" if a.ffn_mult else "") + ("_noN" if a.no_n else "") + ("_concat" if a.fusion == "concat" else "") 
+                + (f"_{a.freq_transform}" if a.freq_transform != "none" else "") + ("_embmlp" if a.embed_mlp else "") + (f"_ffn{a.ffn_mult}" if a.ffn_mult else "") + ("_noN" if a.no_n else "") + ("_concat" if a.fusion == "concat" else "") + ("_flat" if a.encoder == "flat" else "")
     out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
-    for name in names:
+    for step, name in enumerate(names, 1):
+        print(f"step {step}/{len(names)}: {name}", flush=True)
         f = out / (name.replace("/", "__") + ".json")
         if f.exists():
             continue
