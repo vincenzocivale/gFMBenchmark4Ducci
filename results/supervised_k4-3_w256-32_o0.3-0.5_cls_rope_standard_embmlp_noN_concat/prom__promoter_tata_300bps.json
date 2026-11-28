@@ -1,0 +1,113 @@
+{
+ "dataset": "prom/promoter_tata_300bps",
+ "MCC": 0.5420426023183333,
+ "AUROC": 0.8476707230623818,
+ "F1": 0.7704959897094431,
+ "Accuracy": 0.7706521739130435,
+ "best_val_MCC": 0.5398554586342427,
+ "epochs_run": 13,
+ "n_train": 4290,
+ "n_test": 1840,
+ "n_classes": 2,
+ "n_params": 142210,
+ "seconds": 1.1,
+ "history": [
+  {
+   "epoch": 0,
+   "train_loss_last": 0.693904459476471,
+   "val_MCC": 0.4042125579333014
+  },
+  {
+   "epoch": 1,
+   "train_loss_last": 0.43933287262916565,
+   "val_MCC": 0.4781026558115075
+  },
+  {
+   "epoch": 2,
+   "train_loss_last": 0.15451471507549286,
+   "val_MCC": 0.5398554586342427
+  },
+  {
+   "epoch": 3,
+   "train_loss_last": 0.2135383039712906,
+   "val_MCC": 0.5266649248787356
+  },
+  {
+   "epoch": 4,
+   "train_loss_last": 0.3284287452697754,
+   "val_MCC": 0.5023115888271874
+  },
+  {
+   "epoch": 5,
+   "train_loss_last": 0.37899404764175415,
+   "val_MCC": 0.429652657701689
+  },
+  {
+   "epoch": 6,
+   "train_loss_last": 0.16076570749282837,
+   "val_MCC": 0.4521344547403177
+  },
+  {
+   "epoch": 7,
+   "train_loss_last": 0.28313031792640686,
+   "val_MCC": 0.4407653240151296
+  },
+  {
+   "epoch": 8,
+   "train_loss_last": 0.3091617226600647,
+   "val_MCC": 0.42658117800478157
+  },
+  {
+   "epoch": 9,
+   "train_loss_last": 0.15535114705562592,
+   "val_MCC": 0.46558671782319344
+  },
+  {
+   "epoch": 10,
+   "train_loss_last": 0.3646705150604248,
+   "val_MCC": 0.440657337892708
+  },
+  {
+   "epoch": 11,
+   "train_loss_last": 0.12242355942726135,
+   "val_MCC": 0.46774197989299277
+  },
+  {
+   "epoch": 12,
+   "train_loss_last": 0.013980347663164139,
+   "val_MCC": 0.502473811994893
+  }
+ ],
+ "config": {
+  "cgr_root": "../genome-cgr-embedding",
+  "data_root": "data/dna_foundation_benchmark",
+  "out": "results/supervised_k4-3_w256-32_o0.3-0.5_cls_rope_standard_embmlp_noN_concat",
+  "pooling": "cls",
+  "rope": true,
+  "freq_transform": "standard",
+  "no_n": true,
+  "embed_mlp": true,
+  "ffn_mult": 0,
+  "datasets": null,
+  "k": [
+   4,
+   3
+  ],
+  "wins": [
+   256,
+   32
+  ],
+  "overlap": [
+   0.3,
+   0.5
+  ],
+  "fusion": "concat",
+  "de": 128,
+  "dk": 64,
+  "epochs": 100,
+  "patience": 10,
+  "bs": 256,
+  "lr": 0.001,
+  "seed": 42
+ }
+}

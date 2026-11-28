@@ -26,19 +26,20 @@ from kmer_attention import MultiChannelKmerAttention, kmer_att_mean_pooling, kme
 
 class Classifier(nn.Module):
     def __init__(self, nkmers, n_classes, de=128, dk=64, pooling="mean", rope=False, freq_transform="none",
-                 embed_mlp=False, ffn_mult=0):
+                 embed_mlp=False, ffn_mult=0, fusion="mean"):
         super().__init__()
-        self.pooling = pooling
+        self.pooling, self.fusion = pooling, fusion
         self.freq_transform = freq_transform
         self.enc = MultiChannelKmerAttention(nkmers, de=de, dk=dk, use_cls=pooling == "cls", use_rope=rope,
                                              embed_mlp=embed_mlp, ffn_mult=ffn_mult)
-        self.head = nn.Linear(de, n_classes)
+        self.head = nn.Linear(de * (len(nkmers) if fusion == "concat" else 1), n_classes)
         self.std_stats = None
 
     def set_standardizer(self, stats):
         # stats: per channel (mean, std) over k-mers, from fit_standardizer on the training windows
+        dev = self.head.weight.device                  # stats follow the features (CPU if they did not fit on the GPU)
         for c, (mu, sd) in enumerate(stats):
-            self.register_buffer(f"mu{c}", mu); self.register_buffer(f"sd{c}", sd)
+            self.register_buffer(f"mu{c}", mu.to(dev)); self.register_buffer(f"sd{c}", sd.to(dev))
         self.std_stats = len(stats)
 
     def forward(self, feats, attn_mask):
@@ -50,7 +51,8 @@ class Classifier(nn.Module):
         elif self.freq_transform == "scale":       # × number of k-mers: mean 1 per window instead of 1/V^k
             feats = [f * f.shape[-1] for f in feats]
         out = self.enc(feats, attn_mask)
-        pooled = kmer_att_cls_pooling(out) if self.pooling == "cls" else kmer_att_mean_pooling(out, attn_mask)
+        pooled = (kmer_att_cls_pooling(out, self.fusion) if self.pooling == "cls"
+                  else kmer_att_mean_pooling(out, attn_mask, self.fusion))
         return self.head(pooled)
 
 
@@ -94,7 +96,8 @@ def run_dataset(name, a, tok, nkmers, load_dataset, dev):
 
     torch.manual_seed(a.seed)
     gen = torch.Generator().manual_seed(a.seed)
-    model = Classifier(nkmers, n_classes, a.de, a.dk, a.pooling, a.rope, a.freq_transform, a.embed_mlp, a.ffn_mult).to(dev)
+    model = Classifier(nkmers, n_classes, a.de, a.dk, a.pooling, a.rope, a.freq_transform, a.embed_mlp, a.ffn_mult,
+                       a.fusion).to(dev)
     if a.freq_transform == "standard":            # fitted on the training windows only (fit_idx), as in the paper's probes
         model.set_standardizer(fit_standardizer(ftr, fit_idx))
     opt = torch.optim.AdamW(model.parameters(), lr=a.lr, weight_decay=0.01)
@@ -125,7 +128,7 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("--cgr-root", default="/data2/home/vcivale/genome-cgr-embedding")
     p.add_argument("--data-root", default="/data2/home/vcivale/genome-cgr-embedding/data/dna_foundation_benchmark")
-    p.add_argument("--out", help="default: results/supervised_k<k>_w<wins>_o<overlap>[_cls][_rope][_<transform>][_embmlp][_ffn<m>][_noN]")
+    p.add_argument("--out", help="default: results/supervised_k<k>_w<wins>_o<overlap>[_cls][_rope][_<transform>][_embmlp][_ffn<m>][_noN][_concat]")
     p.add_argument("--pooling", choices=["mean", "cls"], default="mean")
     p.add_argument("--rope", action="store_true", help="RoPE over window positions")
     p.add_argument("--freq-transform", choices=["none", "clr", "scale", "standard"], default="none",
@@ -135,9 +138,10 @@ def main():
     p.add_argument("--embed-mlp", action="store_true", help="Linear-LayerNorm-GELU-Linear k-mer embedding")
     p.add_argument("--ffn-mult", type=int, default=0, help="> 0: feed-forward block after the attention, hidden ffn_mult*de")
     p.add_argument("--datasets", nargs="*", help="default: the 57 datasets of camera_ready/results_k6.csv")
-    p.add_argument("--k", type=int, default=4)
+    p.add_argument("--k", type=int, nargs="+", default=[4], help="one value for all channels, or one per window")
     p.add_argument("--wins", type=int, nargs="+", default=[64, 256])
-    p.add_argument("--overlap", type=float, default=0.3)
+    p.add_argument("--overlap", type=float, nargs="+", default=[0.3], help="one value for all channels, or one per window")
+    p.add_argument("--fusion", choices=["mean", "concat"], default="mean", help="combine channels by mean or concatenation")
     p.add_argument("--de", type=int, default=128)
     p.add_argument("--dk", type=int, default=64)
     p.add_argument("--epochs", type=int, default=100)
@@ -152,12 +156,16 @@ def main():
     assert len(names) == 57 or a.datasets, f"expected the paper's 57 datasets, got {len(names)}"
 
     dev = "cuda" if torch.cuda.is_available() else "cpu"
-    tok = SLKT_tokenizer(NTv3Tokenizer(), [SLKTargs(k=a.k, win_size=w, overlap=a.overlap) for w in a.wins],
+    per_ch = lambda v: v * len(a.wins) if len(v) == 1 else v
+    ks, ovs = per_ch(a.k), per_ch(a.overlap)
+    assert len(ks) == len(ovs) == len(a.wins), "--k and --overlap need one value or one per window"
+    tok = SLKT_tokenizer(NTv3Tokenizer(), [SLKTargs(k=k, win_size=w, overlap=o) for k, w, o in zip(ks, a.wins, ovs)],
                          skip_tokens=["N"] if a.no_n else [])
     nkmers = [len(s.kmerfreq.kmers) for s in tok.slkts]
     if a.out is None:   # default args → results/supervised_k4_w64-256_o0.3, the original run
-        a.out = f"results/supervised_k{a.k}_w{'-'.join(map(str, a.wins))}_o{a.overlap}" + ("_cls" if a.pooling == "cls" else "") + ("_rope" if a.rope else "") \
-                + (f"_{a.freq_transform}" if a.freq_transform != "none" else "") + ("_embmlp" if a.embed_mlp else "") + (f"_ffn{a.ffn_mult}" if a.ffn_mult else "") + ("_noN" if a.no_n else "") 
+        j = lambda v: "-".join(map(str, dict.fromkeys(v)))    # single value if all channels share it
+        a.out = f"results/supervised_k{j(ks)}_w{'-'.join(map(str, a.wins))}_o{j(ovs)}" + ("_cls" if a.pooling == "cls" else "") + ("_rope" if a.rope else "") \
+                + (f"_{a.freq_transform}" if a.freq_transform != "none" else "") + ("_embmlp" if a.embed_mlp else "") + (f"_ffn{a.ffn_mult}" if a.ffn_mult else "") + ("_noN" if a.no_n else "") + ("_concat" if a.fusion == "concat" else "") 
     out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
     for name in names:
         f = out / (name.replace("/", "__") + ".json")

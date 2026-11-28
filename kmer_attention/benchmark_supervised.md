@@ -175,8 +175,40 @@ probes do. Window 256 + CLS + RoPE, run on 2026-11-27 on an RTX 3070 Laptop (6�
 - The embedding MLP is level with the 6-mer MLP (p=0.23) with 4-mers and 83k parameters, and above it on sequences
   ≥ 400 bp. Below 120 bp (one window) the gap to the CNN (0.43 vs 0.59) stays.
 
+## Two channels, concatenated (fine window + 256)
+
+A second channel with a small window and k=3 next to window 256 / k=4, each with CLS + RoPE + embedding MLP, aligned
+preprocessing; the two CLS outputs are concatenated before the linear head (`--wins 256 W --k 4 3 --overlap 0.3 0.5
+--fusion concat`). 142,210 parameters for a binary task (82% of the CNN). Run on 2026-11-28 on an RTX 3070 Laptop
+(18 and 17 min).
+
+| vs | baseline mean MCC | 256 + 32: 0.554 | 256 + 16: 0.589 |
+|---|---|---|---|
+| single channel w256 (embedding MLP) | 0.524 | +0.030, 33/57, p=0.007 | +0.065, 43/57, p=9e-7 |
+| MLP 6-mer | 0.529 | +0.025, 28/57, p=0.77 | +0.060, 33/57, p=0.012 |
+| RF NTv3 | 0.562 | −0.008, 21/57, p=0.13 | +0.028, 27/57, p=0.61 |
+| CNN | 0.595 | −0.041, 18/57, p=0.010 | −0.006, 21/57, p=0.064 |
+| MLP NTv3 | 0.598 | −0.044, 12/57, p=2e-5 | −0.009, 21/57, p=0.23 |
+
+| length | n | 256 + 16 | 256 + 32 | MLP 6-mer | CNN | MLP NTv3 |
+|---|---|---|---|---|---|---|
+| < 60 bp | 10 | 0.436 | 0.294 | 0.295 | 0.544 | 0.341 |
+| 60–120 bp | 13 | 0.555 | 0.543 | 0.552 | 0.625 | 0.598 |
+| 120–400 bp | 13 | 0.700 | 0.698 | 0.686 | 0.654 | 0.704 |
+| ≥ 400 bp | 21 | 0.615 | 0.596 | 0.529 | 0.565 | 0.656 |
+
+- With the 16 bp window (step 8: 4 windows on 41 bp) the model is level with the CNN and frozen NTv3 + MLP over the
+  57 datasets. Window 32 gives a single window on 41 bp sequences, hence no change below 60 bp.
+- `splice`: 0.801 (CNN 0.459, NTv3 MLP 0.713); `iDNA_ABF`: 0.691 (CNN 0.657); `deep4mc`: 0.333 (window 32: 0.168,
+  CNN 0.507).
+- Left gap: below 120 bp the CNN is still ~0.1 higher (1/10 and 1/13 wins); above 120 bp the model wins 19/34.
+- Caveats: one seed; window, k, overlap and the other choices on this page were made looking at test MCC, so these
+  numbers need a clean protocol (selection on validation) and more seeds before any claim.
+
 Open points:
-- Smaller windows (16–32, k=3) to bring positions into short sequences.
+- Clean model-selection protocol and 3–5 seeds (CNN included); stronger baselines (position-aware CNN, fine-tuned FM).
+- Sequences below 120 bp (window 8, positions inside the window).
+- No positional encoding across windows: with mean pooling the representation ignores window order.
 - Multi-scale: concatenate channels with different windows or k instead of averaging them.
 - Next check: the same supervised training without attention (windowed k-mer frequencies → MLP → same head) and a small
   one-hot CNN, to isolate what windows and attention add.

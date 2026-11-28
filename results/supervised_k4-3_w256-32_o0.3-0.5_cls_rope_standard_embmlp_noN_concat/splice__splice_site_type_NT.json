@@ -1,0 +1,123 @@
+{
+ "dataset": "splice/splice_site_type_NT",
+ "MCC": 0.7497423711189026,
+ "AUROC": 0.946561730427653,
+ "F1": 0.8314236487051047,
+ "Accuracy": 0.8324630596600378,
+ "best_val_MCC": 0.7577789883542889,
+ "epochs_run": 15,
+ "n_train": 20999,
+ "n_test": 9001,
+ "n_classes": 3,
+ "n_params": 142467,
+ "seconds": 6.2,
+ "history": [
+  {
+   "epoch": 0,
+   "train_loss_last": 0.5496808886528015,
+   "val_MCC": 0.7017536029376089
+  },
+  {
+   "epoch": 1,
+   "train_loss_last": 0.4953731596469879,
+   "val_MCC": 0.7328343714578212
+  },
+  {
+   "epoch": 2,
+   "train_loss_last": 0.3748306930065155,
+   "val_MCC": 0.7528758369450476
+  },
+  {
+   "epoch": 3,
+   "train_loss_last": 0.3418513238430023,
+   "val_MCC": 0.7555060996885303
+  },
+  {
+   "epoch": 4,
+   "train_loss_last": 0.29266294836997986,
+   "val_MCC": 0.7577789883542889
+  },
+  {
+   "epoch": 5,
+   "train_loss_last": 0.31948134303092957,
+   "val_MCC": 0.7560293636040287
+  },
+  {
+   "epoch": 6,
+   "train_loss_last": 0.1929941624403,
+   "val_MCC": 0.7407493083632634
+  },
+  {
+   "epoch": 7,
+   "train_loss_last": 0.20827163755893707,
+   "val_MCC": 0.739403676186532
+  },
+  {
+   "epoch": 8,
+   "train_loss_last": 0.15637503564357758,
+   "val_MCC": 0.7361879521814085
+  },
+  {
+   "epoch": 9,
+   "train_loss_last": 0.21764016151428223,
+   "val_MCC": 0.71947392783268
+  },
+  {
+   "epoch": 10,
+   "train_loss_last": 0.09162148833274841,
+   "val_MCC": 0.7252859769399961
+  },
+  {
+   "epoch": 11,
+   "train_loss_last": 0.0532868318259716,
+   "val_MCC": 0.73506175778285
+  },
+  {
+   "epoch": 12,
+   "train_loss_last": 0.12532266974449158,
+   "val_MCC": 0.7449000049108172
+  },
+  {
+   "epoch": 13,
+   "train_loss_last": 0.045824989676475525,
+   "val_MCC": 0.7440091055192138
+  },
+  {
+   "epoch": 14,
+   "train_loss_last": 0.037383951246738434,
+   "val_MCC": 0.7380931990822776
+  }
+ ],
+ "config": {
+  "cgr_root": "../genome-cgr-embedding",
+  "data_root": "data/dna_foundation_benchmark",
+  "out": "results/supervised_k4-3_w256-32_o0.3-0.5_cls_rope_standard_embmlp_noN_concat",
+  "pooling": "cls",
+  "rope": true,
+  "freq_transform": "standard",
+  "no_n": true,
+  "embed_mlp": true,
+  "ffn_mult": 0,
+  "datasets": null,
+  "k": [
+   4,
+   3
+  ],
+  "wins": [
+   256,
+   32
+  ],
+  "overlap": [
+   0.3,
+   0.5
+  ],
+  "fusion": "concat",
+  "de": 128,
+  "dk": 64,
+  "epochs": 100,
+  "patience": 10,
+  "bs": 256,
+  "lr": 0.001,
+  "seed": 42
+ }
+}

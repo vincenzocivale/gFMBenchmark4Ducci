@@ -75,6 +75,7 @@ x = kmer_att_mean_pooling(out, batch["attn_mask"])        # (B, de)
 - `use_rope=True`: RoPE (rotate-half, base 10000) on queries and keys, position = window index; no extra parameters. With the CLS, the CLS is at position 0 (unrotated) and the windows at 1…S, so CLS-window scores see the absolute window position and window-window scores the relative one. Positions count from the start of the sequence.
 - `embed_mlp=True`: the k-mer embedding is `Linear → LayerNorm → GELU → Linear` instead of a single `Linear`.
 - `ffn_mult=m` (> 0): pre-LN feed-forward block after the attention, `x + FFN(LN(x))`, hidden size `m * de`.
+- `kmer_att_mean_pooling(..., fusion="concat")` / `kmer_att_cls_pooling(..., fusion="concat")`: channels concatenated, `(B, n_channels * de)`, instead of averaged.
 - `clr(f)`: centered log-ratio of the frequencies per window, `log(f + eps) - mean`, `eps = 1/nkmers` by default.
 
 ## Fast features

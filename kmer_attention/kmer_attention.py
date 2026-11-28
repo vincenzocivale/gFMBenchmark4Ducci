@@ -72,9 +72,9 @@ class MultiChannelKmerAttention(nn.Module):
 
 
 def kmer_att_mean_pooling(out : torch.Tensor | list[torch.Tensor], 
-                          attn_mask : torch.Tensor | list[torch.Tensor]) -> torch.Tensor:
+                          attn_mask : torch.Tensor | list[torch.Tensor], fusion : str = "mean") -> torch.Tensor:
     # out: (B, S, de) or list of them (one per channel); attn_mask: (B, 1, S) bool or list of them
-    # → (B, de); with multiple channels the per-channel means are averaged too (quick hack for tests)
+    # → (B, de) with the per-channel means averaged (fusion="mean"), or (B, n_channels * de) concatenated
     if not isinstance(out, list):
         out, attn_mask = [out], [attn_mask]
 
@@ -83,15 +83,16 @@ def kmer_att_mean_pooling(out : torch.Tensor | list[torch.Tensor],
         valid = mask[:, 0, :, None].to(x.dtype)                         # (B, S, 1)
         pooled.append((x * valid).sum(1) / valid.sum(1).clamp(min=1))   # (B, de)
 
-    return torch.stack(pooled).mean(0)                                  # (n_channels, B, de) → (B, de)
+    return torch.cat(pooled, -1) if fusion == "concat" else torch.stack(pooled).mean(0)
 
 
-def kmer_att_cls_pooling(out : torch.Tensor | list[torch.Tensor]) -> torch.Tensor:
-    # out: (B, 1 + S, de) from KmerAttention(use_cls=True) or list of them → (B, de) CLS output,
-    # averaged over channels as in kmer_att_mean_pooling
+def kmer_att_cls_pooling(out : torch.Tensor | list[torch.Tensor], fusion : str = "mean") -> torch.Tensor:
+    # out: (B, 1 + S, de) from KmerAttention(use_cls=True) or list of them → CLS outputs,
+    # averaged over channels (B, de) or concatenated (B, n_channels * de) as in kmer_att_mean_pooling
     if not isinstance(out, list):
         out = [out]
-    return torch.stack([x[:, 0] for x in out]).mean(0)
+    cls = [x[:, 0] for x in out]
+    return torch.cat(cls, -1) if fusion == "concat" else torch.stack(cls).mean(0)
 
 
 def windows_to_positions(logits : torch.Tensor, nslices : torch.Tensor, length : torch.Tensor,

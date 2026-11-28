@@ -1,0 +1,108 @@
+{
+ "dataset": "mouse/mouse_TFBS_4",
+ "MCC": 0.4743738242299424,
+ "AUROC": 0.8203840195295995,
+ "F1": 0.7347490779470853,
+ "Accuracy": 0.7356643356643356,
+ "best_val_MCC": 0.5945105093718378,
+ "epochs_run": 12,
+ "n_train": 1667,
+ "n_test": 715,
+ "n_classes": 2,
+ "n_params": 142210,
+ "seconds": 0.4,
+ "history": [
+  {
+   "epoch": 0,
+   "train_loss_last": 0.6241706609725952,
+   "val_MCC": 0.46415432648568
+  },
+  {
+   "epoch": 1,
+   "train_loss_last": 0.4349992275238037,
+   "val_MCC": 0.5945105093718378
+  },
+  {
+   "epoch": 2,
+   "train_loss_last": 0.3772459626197815,
+   "val_MCC": 0.5830842320057434
+  },
+  {
+   "epoch": 3,
+   "train_loss_last": 0.27110251784324646,
+   "val_MCC": 0.5696240987506702
+  },
+  {
+   "epoch": 4,
+   "train_loss_last": 0.1642710566520691,
+   "val_MCC": 0.5451154840193374
+  },
+  {
+   "epoch": 5,
+   "train_loss_last": 0.07779630273580551,
+   "val_MCC": 0.5211590930111192
+  },
+  {
+   "epoch": 6,
+   "train_loss_last": 0.024132780730724335,
+   "val_MCC": 0.5333620812743354
+  },
+  {
+   "epoch": 7,
+   "train_loss_last": 0.003287500934675336,
+   "val_MCC": 0.5465011984119263
+  },
+  {
+   "epoch": 8,
+   "train_loss_last": 0.0015676823677495122,
+   "val_MCC": 0.535033372521431
+  },
+  {
+   "epoch": 9,
+   "train_loss_last": 0.0008306987583637238,
+   "val_MCC": 0.5236217683487222
+  },
+  {
+   "epoch": 10,
+   "train_loss_last": 0.00014019187074154615,
+   "val_MCC": 0.5236217683487222
+  },
+  {
+   "epoch": 11,
+   "train_loss_last": 0.00013114135072100908,
+   "val_MCC": 0.5363394042922566
+  }
+ ],
+ "config": {
+  "cgr_root": "../genome-cgr-embedding",
+  "data_root": "data/dna_foundation_benchmark",
+  "out": "results/supervised_k4-3_w256-32_o0.3-0.5_cls_rope_standard_embmlp_noN_concat",
+  "pooling": "cls",
+  "rope": true,
+  "freq_transform": "standard",
+  "no_n": true,
+  "embed_mlp": true,
+  "ffn_mult": 0,
+  "datasets": null,
+  "k": [
+   4,
+   3
+  ],
+  "wins": [
+   256,
+   32
+  ],
+  "overlap": [
+   0.3,
+   0.5
+  ],
+  "fusion": "concat",
+  "de": 128,
+  "dk": 64,
+  "epochs": 100,
+  "patience": 10,
+  "bs": 256,
+  "lr": 0.001,
+  "seed": 42
+ }
+}

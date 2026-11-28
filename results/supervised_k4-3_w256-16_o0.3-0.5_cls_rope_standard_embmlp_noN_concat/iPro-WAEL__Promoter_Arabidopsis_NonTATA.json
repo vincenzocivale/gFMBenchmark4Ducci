@@ -1,0 +1,108 @@
+{
+ "dataset": "iPro-WAEL/Promoter_Arabidopsis_NonTATA",
+ "MCC": 0.8673671286557852,
+ "AUROC": 0.9806628742736311,
+ "F1": 0.9336709936935244,
+ "Accuracy": 0.9336720293536551,
+ "best_val_MCC": 0.8912363238897147,
+ "epochs_run": 12,
+ "n_train": 8267,
+ "n_test": 3543,
+ "n_classes": 2,
+ "n_params": 142210,
+ "seconds": 2.1,
+ "history": [
+  {
+   "epoch": 0,
+   "train_loss_last": 0.14253859221935272,
+   "val_MCC": 0.8175938890375141
+  },
+  {
+   "epoch": 1,
+   "train_loss_last": 0.01879102922976017,
+   "val_MCC": 0.8912363238897147
+  },
+  {
+   "epoch": 2,
+   "train_loss_last": 0.28465211391448975,
+   "val_MCC": 0.8727545339767223
+  },
+  {
+   "epoch": 3,
+   "train_loss_last": 0.08339149504899979,
+   "val_MCC": 0.8745035023423233
+  },
+  {
+   "epoch": 4,
+   "train_loss_last": 0.024828633293509483,
+   "val_MCC": 0.8911971647012524
+  },
+  {
+   "epoch": 5,
+   "train_loss_last": 0.05578693747520447,
+   "val_MCC": 0.8769767664570148
+  },
+  {
+   "epoch": 6,
+   "train_loss_last": 0.10081136971712112,
+   "val_MCC": 0.8599893826024745
+  },
+  {
+   "epoch": 7,
+   "train_loss_last": 0.01667458564043045,
+   "val_MCC": 0.8770913696505709
+  },
+  {
+   "epoch": 8,
+   "train_loss_last": 0.005668402183800936,
+   "val_MCC": 0.8622131789605889
+  },
+  {
+   "epoch": 9,
+   "train_loss_last": 0.0015266768168658018,
+   "val_MCC": 0.869407306032214
+  },
+  {
+   "epoch": 10,
+   "train_loss_last": 0.0012080161832273006,
+   "val_MCC": 0.876664658661276
+  },
+  {
+   "epoch": 11,
+   "train_loss_last": 5.908222647121875e-06,
+   "val_MCC": 0.8694167121277011
+  }
+ ],
+ "config": {
+  "cgr_root": "../genome-cgr-embedding",
+  "data_root": "data/dna_foundation_benchmark",
+  "out": "results/supervised_k4-3_w256-16_o0.3-0.5_cls_rope_standard_embmlp_noN_concat",
+  "pooling": "cls",
+  "rope": true,
+  "freq_transform": "standard",
+  "no_n": true,
+  "embed_mlp": true,
+  "ffn_mult": 0,
+  "datasets": null,
+  "k": [
+   4,
+   3
+  ],
+  "wins": [
+   256,
+   16
+  ],
+  "overlap": [
+   0.3,
+   0.5
+  ],
+  "fusion": "concat",
+  "de": 128,
+  "dk": 64,
+  "epochs": 100,
+  "patience": 10,
+  "bs": 256,
+  "lr": 0.001,
+  "seed": 42
+ }
+}
