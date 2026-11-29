@@ -7,7 +7,7 @@ A PE belongs to one of three families, and a subclass overrides the hook(s) of i
 `pos` is the position of every token of the sequence including the n_cls leading CLS tokens: (T,) or (B, T), float.
 In index mode (default) it is the token index along the sequence (CLS = 0, first window = 1 with a CLS, else 0); in bp mode
 it is 0 for the CLS and the window centre in bp for the windows (see features.window_centres).
-CLS handling: absolute PEs add nothing to the CLS, bias PEs give the CLS row and column zero bias, rotary PEs rotate the
+CLS handling: absolute PEs add nothing to the CLS, bias PEs give the CLS row and column zero bias (option cls_bias=True: the CLS is an ordinary token at position 0), rotary PEs rotate the
 CLS by its position 0, i.e. not at all.
 """
 import torch
@@ -34,3 +34,9 @@ class PE(nn.Module):
 def not_cls(pos, n_cls):
     # (T,) bool, False on the leading CLS tokens
     return torch.arange(pos.shape[-1], device=pos.device) >= n_cls
+
+
+def zero_cls(b, pos, n_cls):
+    # zero the rows and columns of the n_cls leading CLS tokens of a bias (T, T) or (B, T, T)
+    m = not_cls(pos, n_cls)
+    return b * (m[:, None] & m[None, :])

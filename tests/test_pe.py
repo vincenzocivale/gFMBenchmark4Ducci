@@ -83,6 +83,28 @@ def test_cls_conventions():
     assert torch.allclose(build_pe("rope", DE, DK).rotate(q, q, pos)[0][:, 0], q[:, 0])   # rotary: CLS at position 0
 
 
+@pytest.mark.parametrize("name", ["alibi", "t5"])
+def test_bias_pe_needs_cls_bias_with_cls_pooling(name):
+    # one layer + CLS pooling reads only the CLS row: with zero CLS bias a bias PE is the same model as `none`
+    torch.manual_seed(0)
+    x, mask = torch.rand(2, 7, 16), torch.ones(2, 1, 7, dtype=torch.bool)
+    kw = {"slope": 0.5} if name == "alibi" else {}
+    torch.manual_seed(1); base = KmerAttention(16, DE, DK, use_cls=True, pe="none")
+    torch.manual_seed(1); zero = KmerAttention(16, DE, DK, use_cls=True, pe=name, pe_args=kw)
+    torch.manual_seed(1); on = KmerAttention(16, DE, DK, use_cls=True, pe=name, pe_args={**kw, "cls_bias": True})
+    if name == "t5":
+        for m in (zero, on):
+            torch.nn.init.normal_(m.pe.table.weight)
+    assert torch.equal(base(x, mask)[:, 0], zero(x, mask)[:, 0])
+    assert not torch.allclose(base(x, mask)[:, 0], on(x, mask)[:, 0], atol=1e-4)
+
+
+def test_pe_does_not_shift_other_inits():
+    torch.manual_seed(5); a = KmerAttention(16, DE, DK, pe="none"); ha = torch.rand(3)
+    torch.manual_seed(5); b = KmerAttention(16, DE, DK, pe="learned"); hb = torch.rand(3)
+    assert torch.equal(ha, hb) and torch.equal(a.Wq.weight, b.Wq.weight)
+
+
 def test_none_is_permutation_equivariant():
     torch.manual_seed(0)
     x, mask = torch.rand(2, 7, 16), torch.ones(2, 1, 7, dtype=torch.bool)

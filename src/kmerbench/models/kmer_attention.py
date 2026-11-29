@@ -30,7 +30,8 @@ class KmerAttention(nn.Module):
         # ffn_mult > 0: pre-LN feed-forward block after the attention, hidden size ffn_mult * de
         self.ffn = (nn.Sequential(nn.LayerNorm(de), nn.Linear(de, ffn_mult * de), nn.GELU(), nn.Linear(ffn_mult * de, de))
                     if ffn_mult else None)
-        self.pe = build_pe(pe, de, dk, **(pe_args or {}))      # after everything else: parametric PEs leave the other inits unchanged
+        with torch.random.fork_rng(devices=[]):                # PE params must not shift the RNG of the head init: same init for every PE
+            self.pe = build_pe(pe, de, dk, **(pe_args or {}))
 
     def forward(self, x : torch.Tensor, attn_mask : torch.Tensor, pos_bp : torch.Tensor | None = None) -> torch.Tensor:
         # x: (B, S, nkmers), attn_mask: (B, 1, S) bool, True = real window, pos_bp: (B, S) window centres in bp or None
