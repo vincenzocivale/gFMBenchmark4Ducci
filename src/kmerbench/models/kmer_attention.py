@@ -43,13 +43,15 @@ class KmerAttention(nn.Module):
             x = torch.cat([self.cls.expand(x.shape[0], -1, -1), x], 1)
             attn_mask = F.pad(attn_mask, (1, 0), value=True)
             n_cls = 1
+        if pos_bp is None and self.pe.unit == "bp":
+            raise ValueError(f"{type(self.pe).__name__} needs pos_bp (window centres in bp)")
         if pos_bp is None:
             pos = torch.arange(x.shape[1], device=x.device, dtype=torch.float32)
         else:
             if not self.pe.supports_bp:
                 raise ValueError(f"{type(self.pe).__name__} needs integer window indices: use --pos-unit index")
             pos = F.pad(pos_bp, (n_cls, 0))
-        x = self.pe.add(x, pos, n_cls)
+        x = self.pe.add(x, pos, n_cls, attn_mask[:, 0])
         h = self.norm(x)
         q, k = self.pe.rotate(self.Wq(h), self.Wk(h), pos)
         bias = self.pe.bias(pos, n_cls)

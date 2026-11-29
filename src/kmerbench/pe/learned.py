@@ -15,7 +15,7 @@ class Learned(PE):
         self.table = nn.Embedding(max_positions, de)
         nn.init.normal_(self.table.weight, std=0.02)
 
-    def add(self, x, pos, n_cls=0):
+    def add(self, x, pos, n_cls=0, valid=None):
         idx = pos.long()
         if int(idx.max()) >= self.table.num_embeddings:
             raise ValueError(f"learned PE: position {int(idx.max())} >= max_positions {self.table.num_embeddings}")

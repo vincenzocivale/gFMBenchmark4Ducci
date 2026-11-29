@@ -8,6 +8,7 @@ import torch.nn as nn
 from sklearn.metrics import matthews_corrcoef
 
 from ..data import load_split
+from ..pe import REGISTRY
 from ..features import featurize, to_device_if_fits, get_batch, fit_standardizer
 from ..ntv3_tokenizer import NTv3Tokenizer
 from ..tokenizers import SLKT_tokenizer, SLKTargs
@@ -73,8 +74,19 @@ class Classifier(nn.Module):
         return self.head(pooled)
 
 
+def fixed_unit(a):
+    if a.pe not in REGISTRY:
+        raise ValueError(f"unknown PE '{a.pe}', available: {sorted(REGISTRY)}")
+    return REGISTRY[a.pe].unit
+
+
+def pos_unit(a):
+    # PEs that declare unit = "bp" (enformer, helix) always get window centres, the others follow --pos-unit
+    return fixed_unit(a) or a.pos_unit
+
+
 def forward(model, b, a):
-    return model(b["feats"], b["attn_mask"], b["pos_bp"] if a.pos_unit == "bp" else None)
+    return model(b["feats"], b["attn_mask"], b["pos_bp"] if pos_unit(a) == "bp" else None)
 
 
 def batches(chans, y, idx, bs, shuffle, gen, dev):
@@ -100,11 +112,12 @@ def channels(a):
 
 
 def default_out(a):
-    # default args → results/supervised_k4_w64-256_o0.3, the original run; the PE name replaces the old "_rope" flag
+    # default args → results/supervised_k4_w64-256_o0.3, the original run; the PE name (+ its arguments) replaces the old "_rope" flag
     ks, ovs, _ = channels(a)
     j = lambda v: "-".join(map(str, dict.fromkeys(v)))    # single value if all channels share it
     return (f"results/supervised_k{j(ks)}_w{'-'.join(map(str, a.wins))}_o{j(ovs)}" + ("_cls" if a.pooling == "cls" else "")
-            + (f"_{a.pe}" if a.pe != "none" and a.encoder == "attention" else "") + ("_bp" if a.pos_unit == "bp" else "")
+            + (f"_{a.pe}" + "".join(f"-{k}-{v}" for k, v in sorted(a.pe_args.items()))
+               if a.pe != "none" and a.encoder == "attention" else "") + ("_bp" if a.pos_unit == "bp" and not fixed_unit(a) else "")
             + (f"_{a.freq_transform}" if a.freq_transform != "none" else "") + ("_embmlp" if a.embed_mlp else "")
             + (f"_ffn{a.ffn_mult}" if a.ffn_mult else "") + ("_noN" if a.no_n else "") + ("_concat" if a.fusion == "concat" else "")
             + ("_flat" if a.encoder == "flat" else ""))
@@ -112,7 +125,7 @@ def default_out(a):
 
 def describe(a):
     ks, ovs, nk = channels(a)
-    return (f"encoder {a.encoder}, pe {a.pe} {a.pe_args or ''} ({a.pos_unit}), pooling {a.pooling}, channels "
+    return (f"encoder {a.encoder}, pe {a.pe} {a.pe_args or ''} ({pos_unit(a)}), pooling {a.pooling}, channels "
             + ", ".join(f"k{k} w{w} o{o} ({n} k-mers)" for k, w, o, n in zip(ks, a.wins, ovs, nk)))
 
 

@@ -1,7 +1,7 @@
 """Interface of a positional encoding (PE) for the window tokens of a k-mer attention layer.
 
 A PE belongs to one of three families, and a subclass overrides the hook(s) of its family only:
-  absolute  add(x, pos, n_cls)      x + f(pos) on the window embeddings (before the layer norm, so it enters the residual)
+  absolute  add(x, pos, n_cls, valid)  x + f(pos) on the window embeddings (before the layer norm, so it enters the residual)
   rotary    rotate(q, k, pos)       rotates the queries and keys
   bias      bias(pos, n_cls)        additive attention logits (B or 1, T, T), query row x key column
 `pos` is the position of every token of the sequence including the n_cls leading CLS tokens: (T,) or (B, T), float.
@@ -16,12 +16,14 @@ import torch.nn as nn
 
 class PE(nn.Module):
     supports_bp = True        # False: needs integer window indices (learned table)
+    unit = None               # "bp": always uses the window centres in bp, whatever --pos-unit says
 
     def __init__(self, de: int, dk: int):
         super().__init__()
         self.de, self.dk = de, dk
 
-    def add(self, x, pos, n_cls=0):
+    def add(self, x, pos, n_cls=0, valid=None):
+        # valid: (B, T) bool, False on padding windows (only PEs that mix neighbouring windows need it)
         return x
 
     def rotate(self, q, k, pos):

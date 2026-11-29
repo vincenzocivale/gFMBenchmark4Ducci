@@ -1,3 +1,5 @@
+> Note (2026-11-29): the code moved into the `kmerbench` package (`src/kmerbench/`); paths and commands below name the old scripts, see README.md for the new ones.
+
 # K-mer attention
 
 Attention over windows of a sequence, where each window is represented by its k-mer frequency vector.

@@ -20,7 +20,7 @@ def build_parser():
     r.add_argument("--dry-run", action="store_true", help="print the resolved config, datasets and output folder; no training")
     r.add_argument("--cgr-root", default=CGR_ROOT)
     r.add_argument("--data-root", default=DATA_ROOT)
-    r.add_argument("--out", help="default: results/supervised_k<k>_w<wins>_o<overlap>[_cls][_<pe>][_bp][_<transform>][_embmlp][_ffn<m>][_noN][_concat][_flat]")
+    r.add_argument("--out", help="default: results/supervised_k<k>_w<wins>_o<overlap>[_cls][_<pe>[-<arg>-<value>]][_bp][_<transform>][_embmlp][_ffn<m>][_noN][_concat][_flat]")
     r.add_argument("--datasets", nargs="*", help="default: the 57 datasets of camera_ready/results_k6.csv")
     r.add_argument("--de", type=int, default=128)
     r.add_argument("--epochs", type=int, default=100)

@@ -1,3 +1,5 @@
+> Note (2026-11-29): the code moved into the `kmerbench` package (`src/kmerbench/`); paths and commands below name the old scripts, see README.md for the new ones.
+
 # One-hot CNN baseline
 
 A small supervised CNN on one-hot sequences, trained with the same protocol as the k-mer attention benchmark

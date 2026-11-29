@@ -16,4 +16,4 @@ def build_pe(name, de, dk, **kw):
     return REGISTRY[name](de, dk, **kw)
 
 
-from . import none, sinusoidal, learned, rope, alibi, t5  # noqa: E402,F401  (one line per PE)
+from . import none, sinusoidal, learned, rope, alibi, t5, enformer, cpe, helix, fire  # noqa: E402,F401  (one line per PE)

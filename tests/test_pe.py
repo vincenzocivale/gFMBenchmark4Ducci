@@ -8,11 +8,12 @@ from kmerbench.models.kmer_attention import KmerAttention
 from kmerbench.pe import REGISTRY, build_pe
 
 DE, DK, T = 32, 16, 12
-BATCH_PES = ["none", "sinusoidal", "learned", "rope", "alibi", "t5"]
+BATCH_PES = ["none", "sinusoidal", "learned", "rope", "alibi", "t5", "enformer", "cpe", "helix", "helix_random", "fire"]
+BP_ONLY = {"enformer", "helix", "helix_random"}
 
 
 def test_registry_lists_all_pes():
-    assert set(BATCH_PES) <= set(REGISTRY)
+    assert set(BATCH_PES) == set(REGISTRY)
     with pytest.raises(ValueError):
         build_pe("nope", DE, DK)
 
@@ -32,17 +33,19 @@ def test_shapes(name, n_cls):
         assert pe.bias(pos_b, n_cls) is None or pe.bias(pos_b, n_cls).shape == (2, T, T)
 
 
-@pytest.mark.parametrize("name", ["rope", "alibi", "t5"])
+@pytest.mark.parametrize("name", ["rope", "alibi", "t5", "enformer", "fire"])
 def test_relative_pe_shift_invariant(name):
     # attention logits between windows depend only on the position differences
     torch.manual_seed(0)
     pe = build_pe(name, DE, DK, **({"slope": 0.3} if name == "alibi" else {}))
     if name == "t5":
         torch.nn.init.normal_(pe.table.weight)
+    if name == "enformer":
+        torch.nn.init.normal_(pe.w)
     q, k = torch.randn(1, T, DK), torch.randn(1, T, DK)
 
     def logits(shift):
-        pos = torch.arange(T, dtype=torch.float32) + shift
+        pos = (torch.arange(T, dtype=torch.float32) * (11 if name == "enformer" else 1) + shift)   # enformer: bp scale
         qr, kr = pe.rotate(q, k, pos)
         b = pe.bias(pos)
         return qr @ kr.transpose(-1, -2) / DK ** 0.5 + (0 if b is None else b)
@@ -73,17 +76,22 @@ def test_cls_conventions():
     for name in ("sinusoidal", "learned"):
         pe = build_pe(name, DE, DK)
         assert torch.equal(pe.add(x, pos, 1)[:, 0], x[:, 0])                         # absolute: CLS untouched
-    for name in ("alibi", "t5"):
+    for name in ("cpe", "helix", "helix_random"):
+        pe = build_pe(name, DE, DK)
+        assert torch.equal(pe.add(x + 1, pos, 1)[:, 0], x[:, 0] + 1)                 # CLS untouched
+    for name in ("alibi", "t5", "enformer", "fire"):
         pe = build_pe(name, DE, DK)
         if name == "t5":
             torch.nn.init.normal_(pe.table.weight)
+        if name == "enformer":
+            torch.nn.init.normal_(pe.w)
         b = pe.bias(pos, 1)
         assert b[0].abs().sum() == 0 and b[:, 0].abs().sum() == 0                    # bias: CLS row and column zero
     q = torch.randn(1, T, DK)
     assert torch.allclose(build_pe("rope", DE, DK).rotate(q, q, pos)[0][:, 0], q[:, 0])   # rotary: CLS at position 0
 
 
-@pytest.mark.parametrize("name", ["alibi", "t5"])
+@pytest.mark.parametrize("name", ["alibi", "t5", "enformer", "fire"])
 def test_bias_pe_needs_cls_bias_with_cls_pooling(name):
     # one layer + CLS pooling reads only the CLS row: with zero CLS bias a bias PE is the same model as `none`
     torch.manual_seed(0)
@@ -95,8 +103,12 @@ def test_bias_pe_needs_cls_bias_with_cls_pooling(name):
     if name == "t5":
         for m in (zero, on):
             torch.nn.init.normal_(m.pe.table.weight)
-    assert torch.equal(base(x, mask)[:, 0], zero(x, mask)[:, 0])
-    assert not torch.allclose(base(x, mask)[:, 0], on(x, mask)[:, 0], atol=1e-4)
+    if name == "enformer":
+        for m in (zero, on):
+            torch.nn.init.normal_(m.pe.w)
+    p = (torch.arange(7.) * 16 + 8).expand(2, 7)                                    # bp centres (enformer needs them)
+    assert torch.equal(base(x, mask, p)[:, 0], zero(x, mask, p)[:, 0])
+    assert not torch.allclose(base(x, mask, p)[:, 0], on(x, mask, p)[:, 0], atol=1e-4)
 
 
 def test_pe_does_not_shift_other_inits():
@@ -120,6 +132,10 @@ def test_none_is_permutation_equivariant():
 @pytest.mark.parametrize("name", BATCH_PES)
 @pytest.mark.parametrize("unit", ["index", "bp"])
 def test_layer_forward_with_padding(name, unit):
+    if unit == "index" and name in BP_ONLY:
+        with pytest.raises(ValueError):
+            KmerAttention(16, DE, DK, use_cls=True, pe=name)(torch.rand(1, 5, 16), torch.ones(1, 1, 5, dtype=torch.bool))
+        return
     x = torch.rand(2, 5, 16)
     mask = torch.tensor([[[1, 1, 1, 1, 1]], [[1, 1, 1, 0, 0]]], dtype=torch.bool)
     pos = torch.tensor([[8., 24, 40, 56, 72], [8., 24, 40, 0, 0]]) if unit == "bp" else None
@@ -139,7 +155,7 @@ def test_layer_forward_with_padding(name, unit):
 def test_dry_run(capsys):
     main(["run", "--config", "configs/reference.yaml", "--pe", "alibi", "--pe-arg", "slope=0.5", "--datasets", "iDNA_ABF/5mC", "--dry-run"])
     out = capsys.readouterr().out
-    assert "output folder: results/supervised_k4-3_w256-16_o0.3-0.5_cls_alibi_standard_embmlp_noN_concat" in out
+    assert "output folder: results/supervised_k4-3_w256-16_o0.3-0.5_cls_alibi-slope-0.5_standard_embmlp_noN_concat" in out
     assert '"slope": 0.5' in out and "iDNA_ABF/5mC" in out and "(256 k-mers)" in out
     main(["run", "--config", "configs/reference.yaml", "--datasets", "iDNA_ABF/5mC", "--dry-run"])
     assert "supervised_k4-3_w256-16_o0.3-0.5_cls_rope_standard_embmlp_noN_concat\n" in capsys.readouterr().out
@@ -147,3 +163,36 @@ def test_dry_run(capsys):
     assert "_noN_concat_flat\n" in capsys.readouterr().out
     main(["pes"])
     assert "t5" in capsys.readouterr().out
+
+
+def test_enformer_basis_grad_matches_autograd():
+    pe = build_pe("enformer", DE, DK, n_basis=3)
+    torch.nn.init.normal_(pe.w)
+    pos = torch.rand(2, 6) * 100
+    x = pos[..., None, :] - pos[..., :, None]
+    ref = sum(pe.w[i] * pe._feat(x, i) for i in range(12))
+    pe.bias(pos).sum().backward()
+    g = pe.w.grad.clone(); pe.w.grad = None
+    ref.sum().backward()
+    assert torch.allclose(pe.bias(pos), ref.detach(), atol=1e-6) and torch.allclose(g, pe.w.grad, atol=1e-4)
+
+
+def test_helix_and_control():
+    a, b = build_pe("helix_random", DE, DK), build_pe("helix_random", DE, DK)
+    assert a.period == b.period and abs(a.period - 10) >= 1 and build_pe("helix", DE, DK).period == 10
+    assert build_pe("helix_random", DE, DK, seed=1).period != a.period
+    pe = build_pe("helix", DE, DK)
+    pos = torch.tensor([0.0, 10.0, 20.0])                                            # one period apart: same phase
+    o = pe.add(torch.zeros(1, 3, DE), pos, 0)
+    assert torch.allclose(o[:, 0], o[:, 1], atol=1e-5) and torch.allclose(o[:, 0], o[:, 2], atol=1e-5)
+
+
+def test_cpe_is_translation_equivariant_and_ignores_padding():
+    pe = build_pe("cpe", DE, DK)
+    w = torch.randn(1, 8, DE)
+    out = pe.add(w, None, 0)
+    shifted = pe.add(torch.cat([torch.zeros(1, 1, DE), w[:, :-1]], 1), None, 0)      # interior outputs shift with the input
+    assert torch.allclose(out[:, 1:-2] - w[:, 1:-2], shifted[:, 2:-1] - torch.cat([torch.zeros(1, 1, DE), w[:, :-1]], 1)[:, 2:-1], atol=1e-5)
+    valid = torch.tensor([[1, 1, 1, 1, 0, 0, 0, 0]], dtype=torch.bool)
+    w2 = w.clone(); w2[:, 4:] = 5.0
+    assert torch.allclose(pe.add(w, None, 0, valid)[:, :4], pe.add(w2, None, 0, valid)[:, :4], atol=1e-6)

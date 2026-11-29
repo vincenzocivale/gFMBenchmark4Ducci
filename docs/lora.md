@@ -1,3 +1,5 @@
+> Note (2026-11-29): the code moved into the `kmerbench` package (`src/kmerbench/`); paths and commands below name the old scripts, see README.md for the new ones.
+
 # NTv3-650M-pre + LoRA on the 57 benchmark datasets
 
 `bench_lora.py` fine-tunes `InstaDeepAI/NTv3_650M_pre` with hand-written LoRA (no peft) under the protocol of

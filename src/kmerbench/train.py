@@ -62,7 +62,11 @@ def run(a):
     fam, out, names = resolve(a)
     if a.dry_run:
         print(json.dumps({k: v for k, v in vars(a).items()}, indent=1, default=str))
-        print("datasets:", names if names else "the 57 of camera_ready/results_k6.csv (resolved at run time)")
+        try:
+            names = names or list(load_baselines(a.cgr_root).index)
+        except FileNotFoundError:
+            pass
+        print(f"datasets ({len(names or [])}):", names or "the 57 of camera_ready/results_k6.csv (not found here)")
         print("output folder:", out)
         print("model:", fam.describe(a))
         return

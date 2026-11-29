@@ -1,3 +1,5 @@
+> Note (2026-11-29): the code moved into the `kmerbench` package (`src/kmerbench/`); paths and commands below name the old scripts, see README.md for the new ones.
+
 # Supervised k-mer attention on the k-mer DNA benchmark
 
 Comparison of k-mer attention with 6-mer frequencies and DNA foundation models on the 57 classification datasets used in
