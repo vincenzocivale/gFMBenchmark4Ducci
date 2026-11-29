@@ -2,16 +2,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-
-def rope(x : torch.Tensor, base : float = 10000.0) -> torch.Tensor:
-    # x: (B, L, d) queries or keys, position = index along L (rotate-half RoPE) → same shape
-    L, d = x.shape[-2:]
-    assert d % 2 == 0, "RoPE needs an even dimension"
-    inv_freq = base ** (-torch.arange(0, d, 2, device=x.device, dtype=torch.float32) / d)    # (d/2,)
-    ang = torch.arange(L, device=x.device, dtype=torch.float32)[:, None] * inv_freq             # (L, d/2)
-    cos, sin = ang.cos().repeat(1, 2).to(x.dtype), ang.sin().repeat(1, 2).to(x.dtype)          # (L, d)
-    x1, x2 = x[..., :d // 2], x[..., d // 2:]
-    return x * cos + torch.cat([-x2, x1], -1) * sin
+from ..pe import build_pe
 
 
 def clr(f : torch.Tensor, eps : float | None = None) -> torch.Tensor:
@@ -22,8 +13,8 @@ def clr(f : torch.Tensor, eps : float | None = None) -> torch.Tensor:
 
 
 class KmerAttention(nn.Module):
-    def __init__(self, nkmers : int, de : int, dk : int, use_cls : bool = False, use_rope : bool = False,
-                 embed_mlp : bool = False, ffn_mult : int = 0):
+    def __init__(self, nkmers : int, de : int, dk : int, use_cls : bool = False, pe : str = "none",
+                 embed_mlp : bool = False, ffn_mult : int = 0, pe_args : dict | None = None):
         super().__init__()
         self.de = de
         # embed_mlp: Linear → LayerNorm → GELU → Linear instead of a single Linear
@@ -36,39 +27,50 @@ class KmerAttention(nn.Module):
         self.Wo = nn.Linear(dk, de)
         # learned token prepended to the embedded windows; created last so the other inits are unchanged
         self.cls = nn.Parameter(torch.randn(1, 1, de) * 0.02) if use_cls else None
-        self.use_rope = use_rope
         # ffn_mult > 0: pre-LN feed-forward block after the attention, hidden size ffn_mult * de
         self.ffn = (nn.Sequential(nn.LayerNorm(de), nn.Linear(de, ffn_mult * de), nn.GELU(), nn.Linear(ffn_mult * de, de))
                     if ffn_mult else None)
+        self.pe = build_pe(pe, de, dk, **(pe_args or {}))      # after everything else: parametric PEs leave the other inits unchanged
 
-    def forward(self, x : torch.Tensor, attn_mask : torch.Tensor) -> torch.Tensor:
-        # x: (B, S, nkmers), attn_mask: (B, 1, S) bool, True = real window
+    def forward(self, x : torch.Tensor, attn_mask : torch.Tensor, pos_bp : torch.Tensor | None = None) -> torch.Tensor:
+        # x: (B, S, nkmers), attn_mask: (B, 1, S) bool, True = real window, pos_bp: (B, S) window centres in bp or None
         # → (B, S, de), or (B, 1 + S, de) with the CLS output at index 0 if use_cls
-        # use_rope: RoPE on q, k with position = window index; the CLS (if any) sits at position 0, unrotated,
-        # so its scores see the absolute window position, window-window scores the relative one
+        # positions (pe/base.py): token index along the sequence (CLS = 0), or with pos_bp 0 for the CLS and the centre in bp
         x = self.embed(x)                                   # (B, S, de)
+        n_cls = 0
         if self.cls is not None:
             x = torch.cat([self.cls.expand(x.shape[0], -1, -1), x], 1)
             attn_mask = F.pad(attn_mask, (1, 0), value=True)
+            n_cls = 1
+        if pos_bp is None:
+            pos = torch.arange(x.shape[1], device=x.device, dtype=torch.float32)
+        else:
+            if not self.pe.supports_bp:
+                raise ValueError(f"{type(self.pe).__name__} needs integer window indices: use --pos-unit index")
+            pos = F.pad(pos_bp, (n_cls, 0))
+        x = self.pe.add(x, pos, n_cls)
         h = self.norm(x)
-        q, k = self.Wq(h), self.Wk(h)
-        if self.use_rope:
-            q, k = rope(q), rope(k)
+        q, k = self.pe.rotate(self.Wq(h), self.Wk(h), pos)
+        bias = self.pe.bias(pos, n_cls)
+        if bias is not None:                                # bool mask → additive: bias on real keys, -inf on padding
+            attn_mask = torch.where(attn_mask, bias, float("-inf"))
         h = F.scaled_dot_product_attention(q, k, self.Wv(h), attn_mask=attn_mask)
         x = x + self.Wo(h)
         return x + self.ffn(x) if self.ffn is not None else x
 
 
 class MultiChannelKmerAttention(nn.Module):
-    def __init__(self, nkmers : list[int], de : int, dk : int, use_cls : bool = False, use_rope : bool = False,
-                 embed_mlp : bool = False, ffn_mult : int = 0):
+    def __init__(self, nkmers : list[int], de : int, dk : int, use_cls : bool = False, pe : str = "none",
+                 embed_mlp : bool = False, ffn_mult : int = 0, pe_args : dict | None = None):
         super().__init__()
-        self.channels = nn.ModuleList([KmerAttention(n, de, dk, use_cls, use_rope, embed_mlp, ffn_mult) for n in nkmers])
+        self.channels = nn.ModuleList([KmerAttention(n, de, dk, use_cls, pe, embed_mlp, ffn_mult, pe_args) for n in nkmers])
 
-    def forward(self, feats : list[torch.Tensor], attn_mask : list[torch.Tensor]) -> list[torch.Tensor]:
+    def forward(self, feats : list[torch.Tensor], attn_mask : list[torch.Tensor],
+                pos_bp : list[torch.Tensor] | None = None) -> list[torch.Tensor]:
         if len(feats) != len(self.channels):
             raise ValueError(f"got {len(feats)} channels, model has {len(self.channels)}")
-        return [channel(x, m) for channel, x, m in zip(self.channels, feats, attn_mask)]
+        pos_bp = pos_bp or [None] * len(feats)
+        return [channel(x, m, p) for channel, x, m, p in zip(self.channels, feats, attn_mask, pos_bp)]
 
 
 def kmer_att_mean_pooling(out : torch.Tensor | list[torch.Tensor], 

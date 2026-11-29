@@ -1,0 +1,11 @@
+# R2 matched baseline: same windows and embedding as the reference, no attention (windows flattened + Linear)
+model: kmer
+encoder: flat
+pe: none
+freq_transform: standard
+no_n: true
+embed_mlp: true
+fusion: concat
+k: [4, 3]
+wins: [256, 16]
+overlap: [0.3, 0.5]

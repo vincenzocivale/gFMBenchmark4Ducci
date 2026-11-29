@@ -7,7 +7,7 @@ import numpy as np
 import torch
 from torch.nn.utils.rnn import pad_sequence
 
-from custom_tokenizers import n_slices
+from .tokenizers import n_slices
 
 
 def token_lut(tokenizer) -> np.ndarray:
@@ -57,6 +57,14 @@ def transform_batch(slkt, ids : torch.Tensor, lengths : torch.Tensor) -> tuple[t
     return counts / counts.sum(-1, keepdim=True).clamp(min=1), nsl
 
 
+def window_centres(nsl : torch.Tensor, lengths : torch.Tensor, win : int, step : int, S : int) -> torch.Tensor:
+    # (N, S) centre in bp of every window (the last real window ends at the sequence end), 0 on padding windows
+    j = torch.arange(S)[None]
+    start = j * step
+    end = torch.where(j == nsl[:, None] - 1, lengths[:, None], start + win)
+    return (start + end).float() / 2 * (j < nsl[:, None])
+
+
 def chunks(nsl : torch.Tensor, row_bytes : int, budget : float, max_rows : int):
     # consecutive [i, j) ranges whose padded counts tensor (rows × S_chunk × row_bytes) stays within budget bytes
     i, N = 0, len(nsl)
@@ -70,7 +78,7 @@ def chunks(nsl : torch.Tensor, row_bytes : int, budget : float, max_rows : int):
 
 
 def featurize(seqs, slkt_tok, device="cuda", budget=64e6, max_rows=4096) -> list[dict]:
-    # all sequences of a dataset → one dict per channel: feats (N, S_max, V^k) float16 on CPU, nslices (N,)
+    # all sequences of a dataset → one dict per channel: feats (N, S_max, V^k) float16 on CPU, nslices (N,), centre (N, S_max) window centres in bp
     # budget: bytes for one chunk's float32 counts; measured peak GPU memory up to ~4-8x this (64 MB → < 0.5 GB)
     ids = encode_ids(seqs, slkt_tok)
     lengths = torch.tensor([len(x) for x in ids])
@@ -82,8 +90,9 @@ def featurize(seqs, slkt_tok, device="cuda", budget=64e6, max_rows=4096) -> list
             f, n = transform_batch(slkt, x, lengths[i:j])
             parts.append(f.half().cpu()); nsl.append(n.cpu())
         S = max(p.shape[1] for p in parts)
+        nsl = torch.cat(nsl)
         out.append({"feats": torch.cat([torch.nn.functional.pad(p, (0, 0, 0, S - p.shape[1])) for p in parts]),
-                    "nslices": torch.cat(nsl)})
+                    "nslices": nsl, "centre": window_centres(nsl, lengths, slkt.win_size, slkt.step, S)})
     return out
 
 
@@ -116,14 +125,15 @@ def fit_standardizer(chans : list[dict], idx, chunk=1024) -> list[tuple[torch.Te
 
 
 def get_batch(chans : list[dict], idx, device) -> dict:
-    # rows idx of a featurized dataset → same keys as pad_kmer_examples (feats float32, attn_mask, nslices) on device
+    # rows idx of a featurized dataset → same keys as pad_kmer_examples (feats float32, attn_mask, nslices) + pos_bp (window centres in bp) on device
     # idx on the same device as the features
-    feats, masks, nsl = [], [], []
+    feats, masks, nsl, pos = [], [], [], []
     for ch in chans:
         n = ch["nslices"][idx]
         S = int(n.max())
         feats.append(ch["feats"][idx, :S].to(device, non_blocking=True).float())
+        pos.append(ch["centre"][idx, :S].to(device))
         n = n.to(device)
         masks.append((torch.arange(S, device=device)[None] < n[:, None])[:, None, :])
         nsl.append(n)
-    return {"feats": feats, "attn_mask": masks, "nslices": nsl}
+    return {"feats": feats, "attn_mask": masks, "nslices": nsl, "pos_bp": pos}

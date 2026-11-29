@@ -3,10 +3,7 @@ import torch
 import torch.nn.functional as F
 from itertools import product
 from dataclasses import dataclass
-from pathlib import Path
-import sys
-sys.path.append(str(Path(__file__).resolve().parent / "../training"))
-from train_utils import mlm_mask
+from .mlm import mlm_mask
 
 #############################
 class KmerFreq:
