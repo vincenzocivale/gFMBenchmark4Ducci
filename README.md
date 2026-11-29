@@ -108,4 +108,4 @@ bp, >= 400 bp), wins against the reference and the paired Wilcoxon p.
 | `supervised_k4_w256_o0.3_cls_rope_{clr,embmlp,ffn2}` | w256 + CLS + RoPE with CLR, embedding MLP, FFN | 0.501 / 0.518 / 0.500 |
 | `supervised_k4_w256_o0.3_cls_rope_standard_{noN,embmlp_noN,ffn2_noN,embmlp_ffn2_noN}` | same with StandardScaler and no N (paper-aligned preprocessing) | 0.511 / 0.524 / 0.521 / 0.526 |
 
-`ntv3_lora_r8` (NTv3-650M + LoRA, `configs/lora.yaml`) has not been run on the 57. Narrative and tables: `docs/benchmark_supervised.md`.
+`ntv3_lora_r8` (NTv3-650M + LoRA, `configs/lora.yaml`) has no results in this checkout (the 57-dataset run was not launched). Narrative and tables: `docs/benchmark_supervised.md`.
