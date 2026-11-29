@@ -1,0 +1,129 @@
+{
+ "dataset": "deep4mc/G.pickeringii_4mC",
+ "MCC": 0.1250981210656435,
+ "AUROC": 0.6625407250650401,
+ "F1": 0.5348291283205201,
+ "Accuracy": 0.8204481521001067,
+ "best_val_MCC": 0.12923865761409611,
+ "epochs_run": 13,
+ "n_train": 24053,
+ "n_test": 10309,
+ "n_classes": 2,
+ "n_params": 108802,
+ "seconds": 46.4,
+ "history": [
+  {
+   "epoch": 0,
+   "train_loss_last": 0.4246115982532501,
+   "val_MCC": 0.0794051021005355
+  },
+  {
+   "epoch": 1,
+   "train_loss_last": 0.43928635120391846,
+   "val_MCC": 0.07511815956540839
+  },
+  {
+   "epoch": 2,
+   "train_loss_last": 0.4455670416355133,
+   "val_MCC": 0.12923865761409611
+  },
+  {
+   "epoch": 3,
+   "train_loss_last": 0.38334953784942627,
+   "val_MCC": 0.12909795586306888
+  },
+  {
+   "epoch": 4,
+   "train_loss_last": 0.303562194108963,
+   "val_MCC": 0.08423415812983369
+  },
+  {
+   "epoch": 5,
+   "train_loss_last": 0.3876911997795105,
+   "val_MCC": 0.12331175627506075
+  },
+  {
+   "epoch": 6,
+   "train_loss_last": 0.25519758462905884,
+   "val_MCC": 0.10298139820482405
+  },
+  {
+   "epoch": 7,
+   "train_loss_last": 0.19935308396816254,
+   "val_MCC": 0.09938837346736189
+  },
+  {
+   "epoch": 8,
+   "train_loss_last": 0.1398768275976181,
+   "val_MCC": 0.09527226634897863
+  },
+  {
+   "epoch": 9,
+   "train_loss_last": 0.13040940463542938,
+   "val_MCC": 0.07647737792986804
+  },
+  {
+   "epoch": 10,
+   "train_loss_last": 0.08723217248916626,
+   "val_MCC": 0.11994919225684197
+  },
+  {
+   "epoch": 11,
+   "train_loss_last": 0.12246426939964294,
+   "val_MCC": 0.10424810264373452
+  },
+  {
+   "epoch": 12,
+   "train_loss_last": 0.06501828879117966,
+   "val_MCC": 0.11266006767713597
+  }
+ ],
+ "config": {
+  "cgr_root": "/data2/home/vcivale/genome-cgr-embedding",
+  "data_root": "/data2/home/vcivale/genome-cgr-embedding/data/dna_foundation_benchmark",
+  "out": "results/supervised_k4-3_w100000-100000_o0.0_standard_embmlp_noN_concat_flat",
+  "encoder": "flat",
+  "pooling": "mean",
+  "rope": false,
+  "freq_transform": "standard",
+  "no_n": true,
+  "embed_mlp": true,
+  "ffn_mult": 0,
+  "datasets": [
+   "splice/splice_site_type_NT",
+   "splice/splice_site_type_DNABERT",
+   "splice/acceptors",
+   "splice/donors",
+   "iDNA_ABF/5mC",
+   "iDNA_ABF/6mA",
+   "genomic_benchmark/regulatory_region_type",
+   "deep4mc/A.thaliana_4mC",
+   "deep4mc/C.elegans_4mC",
+   "deep4mc/D.melanogaster_4mC",
+   "deep4mc/E.coli_4mC",
+   "deep4mc/G.pickeringii_4mC",
+   "deep4mc/G.subterraneus_4mC",
+   "mouse/mouse_TFBS_3"
+  ],
+  "k": [
+   4,
+   3
+  ],
+  "wins": [
+   100000,
+   100000
+  ],
+  "overlap": [
+   0.0,
+   0.0
+  ],
+  "fusion": "concat",
+  "de": 128,
+  "dk": 64,
+  "epochs": 100,
+  "patience": 10,
+  "bs": 256,
+  "lr": 0.001,
+  "seed": 42
+ }
+}

@@ -1,0 +1,158 @@
+{
+ "dataset": "tf/Human_TFBS_2",
+ "MCC": 0.5279943148263172,
+ "AUROC": 0.849022666757314,
+ "F1": 0.7638937929141536,
+ "Accuracy": 0.7639257294429708,
+ "best_val_MCC": 0.5383455183886835,
+ "epochs_run": 13,
+ "n_train": 22870,
+ "n_test": 9802,
+ "n_classes": 2,
+ "n_params": 108802,
+ "seconds": 37.8,
+ "history": [
+  {
+   "epoch": 0,
+   "train_loss_last": 0.47167080640792847,
+   "val_MCC": 0.5156315633762202
+  },
+  {
+   "epoch": 1,
+   "train_loss_last": 0.45550307631492615,
+   "val_MCC": 0.5279665389797733
+  },
+  {
+   "epoch": 2,
+   "train_loss_last": 0.4644564390182495,
+   "val_MCC": 0.5383455183886835
+  },
+  {
+   "epoch": 3,
+   "train_loss_last": 0.3793197274208069,
+   "val_MCC": 0.5156887927006449
+  },
+  {
+   "epoch": 4,
+   "train_loss_last": 0.3716108500957489,
+   "val_MCC": 0.4957643614797556
+  },
+  {
+   "epoch": 5,
+   "train_loss_last": 0.321688175201416,
+   "val_MCC": 0.4859505160500686
+  },
+  {
+   "epoch": 6,
+   "train_loss_last": 0.3165704905986786,
+   "val_MCC": 0.4930097750979925
+  },
+  {
+   "epoch": 7,
+   "train_loss_last": 0.3001747131347656,
+   "val_MCC": 0.4858673971034833
+  },
+  {
+   "epoch": 8,
+   "train_loss_last": 0.2228659838438034,
+   "val_MCC": 0.46249570149882924
+  },
+  {
+   "epoch": 9,
+   "train_loss_last": 0.2963893413543701,
+   "val_MCC": 0.43467174287522375
+  },
+  {
+   "epoch": 10,
+   "train_loss_last": 0.22349421679973602,
+   "val_MCC": 0.45080881498204334
+  },
+  {
+   "epoch": 11,
+   "train_loss_last": 0.28417012095451355,
+   "val_MCC": 0.42895261733161627
+  },
+  {
+   "epoch": 12,
+   "train_loss_last": 0.13376228511333466,
+   "val_MCC": 0.4478995332623154
+  }
+ ],
+ "config": {
+  "cgr_root": "/data2/home/vcivale/genome-cgr-embedding",
+  "data_root": "/data2/home/vcivale/genome-cgr-embedding/data/dna_foundation_benchmark",
+  "out": "results/supervised_k4-3_w100000-100000_o0.0_standard_embmlp_noN_concat_flat",
+  "encoder": "flat",
+  "pooling": "mean",
+  "rope": false,
+  "freq_transform": "standard",
+  "no_n": true,
+  "embed_mlp": true,
+  "ffn_mult": 0,
+  "datasets": [
+   "EMP/Yeast_H3",
+   "EMP/Yeast_H3K14ac",
+   "EMP/Yeast_H3K36me3",
+   "EMP/Yeast_H3K4me1",
+   "EMP/Yeast_H3K4me2",
+   "EMP/Yeast_H3K4me3",
+   "EMP/Yeast_H3K79me3",
+   "EMP/Yeast_H3K9ac",
+   "EMP/Yeast_H4",
+   "EMP/Yeast_H4ac",
+   "enhancers/enhancer",
+   "enhancers/enhancer_strength",
+   "genomic_benchmark/coding",
+   "genomic_benchmark/enhancer_cohn",
+   "genomic_benchmark/enhancer_ensembl",
+   "genomic_benchmark/human_vs_worm",
+   "genomic_benchmark/open_chromatin_region",
+   "genomic_benchmark/promoter_notata_251bps",
+   "iDHS-EL/DNase_I",
+   "iPro-WAEL/Promoter_Arabidopsis_NonTATA",
+   "iPro-WAEL/Promoter_Arabidopsis_TATA",
+   "iPro-WAEL/Promoter_B_amyloliquefaciens",
+   "iPro-WAEL/Promoter_GM12878",
+   "iPro-WAEL/Promoter_HUVEC",
+   "iPro-WAEL/Promoter_Hela-S3",
+   "iPro-WAEL/Promoter_NHEK",
+   "iPro-WAEL/Promoter_R_capsulatus",
+   "mouse/mouse_TFBS_1",
+   "mouse/mouse_TFBS_2",
+   "mouse/mouse_TFBS_4",
+   "mouse/mouse_TFBS_5",
+   "prom/promoter_all_300bps",
+   "prom/promoter_all_70bps",
+   "prom/promoter_notata_300bps",
+   "prom/promoter_notata_70bps",
+   "prom/promoter_tata_300bps",
+   "prom/promoter_tata_70bps",
+   "tf/Human_TFBS_1",
+   "tf/Human_TFBS_2",
+   "tf/Human_TFBS_3",
+   "tf/Human_TFBS_4",
+   "tf/Human_TFBS_5",
+   "virus/covid_variants"
+  ],
+  "k": [
+   4,
+   3
+  ],
+  "wins": [
+   100000,
+   100000
+  ],
+  "overlap": [
+   0.0,
+   0.0
+  ],
+  "fusion": "concat",
+  "de": 128,
+  "dk": 64,
+  "epochs": 100,
+  "patience": 10,
+  "bs": 256,
+  "lr": 0.001,
+  "seed": 42
+ }
+}

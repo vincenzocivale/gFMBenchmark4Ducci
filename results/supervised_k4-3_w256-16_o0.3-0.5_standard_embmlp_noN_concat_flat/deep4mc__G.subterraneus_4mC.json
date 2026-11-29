@@ -1,0 +1,144 @@
+{
+ "dataset": "deep4mc/G.subterraneus_4mC",
+ "MCC": 0.3134120211543187,
+ "AUROC": 0.7571615930747959,
+ "F1": 0.6560839759251389,
+ "Accuracy": 0.7998017839444995,
+ "best_val_MCC": 0.27861768882579924,
+ "epochs_run": 16,
+ "n_train": 63567,
+ "n_test": 27243,
+ "n_classes": 2,
+ "n_params": 157954,
+ "seconds": 101.1,
+ "history": [
+  {
+   "epoch": 0,
+   "train_loss_last": 0.41447341442108154,
+   "val_MCC": 0.10937565260324532
+  },
+  {
+   "epoch": 1,
+   "train_loss_last": 0.3278062045574188,
+   "val_MCC": 0.22387737697964666
+  },
+  {
+   "epoch": 2,
+   "train_loss_last": 0.37135985493659973,
+   "val_MCC": 0.2509575439310175
+  },
+  {
+   "epoch": 3,
+   "train_loss_last": 0.341526597738266,
+   "val_MCC": 0.24556670041117812
+  },
+  {
+   "epoch": 4,
+   "train_loss_last": 0.3883328139781952,
+   "val_MCC": 0.23011709626833995
+  },
+  {
+   "epoch": 5,
+   "train_loss_last": 0.3313973844051361,
+   "val_MCC": 0.27861768882579924
+  },
+  {
+   "epoch": 6,
+   "train_loss_last": 0.26376643776893616,
+   "val_MCC": 0.24324295331333798
+  },
+  {
+   "epoch": 7,
+   "train_loss_last": 0.37748661637306213,
+   "val_MCC": 0.23076307675392635
+  },
+  {
+   "epoch": 8,
+   "train_loss_last": 0.2048112154006958,
+   "val_MCC": 0.19622016735775627
+  },
+  {
+   "epoch": 9,
+   "train_loss_last": 0.13589218258857727,
+   "val_MCC": 0.20327564105004095
+  },
+  {
+   "epoch": 10,
+   "train_loss_last": 0.19151975214481354,
+   "val_MCC": 0.19984762582450083
+  },
+  {
+   "epoch": 11,
+   "train_loss_last": 0.13363225758075714,
+   "val_MCC": 0.1756976789747874
+  },
+  {
+   "epoch": 12,
+   "train_loss_last": 0.16727358102798462,
+   "val_MCC": 0.19262758667593452
+  },
+  {
+   "epoch": 13,
+   "train_loss_last": 0.0932331383228302,
+   "val_MCC": 0.1897010690095766
+  },
+  {
+   "epoch": 14,
+   "train_loss_last": 0.09317959100008011,
+   "val_MCC": 0.18883104305494885
+  },
+  {
+   "epoch": 15,
+   "train_loss_last": 0.03634434938430786,
+   "val_MCC": 0.19655302818542206
+  }
+ ],
+ "config": {
+  "cgr_root": "/data2/home/vcivale/genome-cgr-embedding",
+  "data_root": "/data2/home/vcivale/genome-cgr-embedding/data/dna_foundation_benchmark",
+  "out": "results/supervised_k4-3_w256-16_o0.3-0.5_standard_embmlp_noN_concat_flat",
+  "encoder": "flat",
+  "pooling": "mean",
+  "rope": false,
+  "freq_transform": "standard",
+  "no_n": true,
+  "embed_mlp": true,
+  "ffn_mult": 0,
+  "datasets": [
+   "splice/splice_site_type_NT",
+   "splice/splice_site_type_DNABERT",
+   "splice/acceptors",
+   "splice/donors",
+   "iDNA_ABF/5mC",
+   "iDNA_ABF/6mA",
+   "genomic_benchmark/regulatory_region_type",
+   "deep4mc/A.thaliana_4mC",
+   "deep4mc/C.elegans_4mC",
+   "deep4mc/D.melanogaster_4mC",
+   "deep4mc/E.coli_4mC",
+   "deep4mc/G.pickeringii_4mC",
+   "deep4mc/G.subterraneus_4mC",
+   "mouse/mouse_TFBS_3"
+  ],
+  "k": [
+   4,
+   3
+  ],
+  "wins": [
+   256,
+   16
+  ],
+  "overlap": [
+   0.3,
+   0.5
+  ],
+  "fusion": "concat",
+  "de": 128,
+  "dk": 64,
+  "epochs": 100,
+  "patience": 10,
+  "bs": 256,
+  "lr": 0.001,
+  "seed": 42
+ }
+}
