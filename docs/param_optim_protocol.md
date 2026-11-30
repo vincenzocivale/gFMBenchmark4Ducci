@@ -52,6 +52,13 @@ each channel), is made on validation under the rules below; the claims rest on a
 - Why: it matches the claim of one front-end for all tasks. It avoids picking, dataset by dataset, the configuration that is
   luckiest on a small validation set. It can be applied unchanged to the external cohort.
 
+## Precision
+
+All runs use **bf16 mixed precision** (`torch.autocast`, CUDA), for every method, in optimization, benchmark and final
+evaluation alike, so precision is not a variable of the comparison. Weights and optimizer stay fp32; softmax,
+LayerNorm and the loss run in fp32; k-mer counting, the StandardScaler and the metrics are outside autocast.
+`--no-bf16` gives fp32 (output folder suffix `_fp32`). Each result JSON records the precision used.
+
 ## Small validation sets
 
 Some validation sets are small, and their MCC is noisy (it can move by about ±0.1 between seeds or configurations). The

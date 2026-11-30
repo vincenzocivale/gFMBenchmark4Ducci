@@ -37,6 +37,8 @@ def build_parser():
     g.add_argument("--bs", type=int, default=256)
     g.add_argument("--lr", type=float, default=1e-3)
     g.add_argument("--wd", type=float, default=0.01)
+    g.add_argument("--bf16", action=argparse.BooleanOptionalAction, default=True,
+                   help="bf16 mixed precision on CUDA (default); --no-bf16 for fp32 (output folder gets _fp32)")
     return p, r
 
 

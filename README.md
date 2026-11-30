@@ -41,7 +41,8 @@ python -m kmerbench val --config configs/slkt_flat.yaml --datasets splice/donors
 python -m kmerbench pes                                                               # list the PEs
 ```
 
-Precedence: defaults < `--config` YAML < command line. Output in `results/val_<model>_k<k>_w<wins>_o<overlap>_de<de>/`: one JSON
+Precedence: defaults < `--config` YAML < command line. bf16 mixed precision by default (`--no-bf16` for fp32). Output in
+`results/val_<model>_k<k>_w<wins>_o<overlap>_de<de>/`: one JSON
 per dataset and seed (resumable: an existing JSON is skipped) and `val_summary.csv`. The test split is never loaded.
 
 The split is in the package; `python -m kmerbench splits` rebuilds it only with `--overwrite`. A new model: one file in

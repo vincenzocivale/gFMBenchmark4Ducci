@@ -49,15 +49,29 @@ def batches(feats, y, idx, bs, shuffle, gen, dev):
         yield get_batch(feats, torch.as_tensor(j, device=feats[0]["feats"].device), dev), torch.as_tensor(y[j])
 
 
+def use_bf16(a, dev) -> bool:
+    # bf16 mixed precision (autocast): weights, optimizer, softmax/LayerNorm/loss stay fp32; only on CUDA
+    return a.bf16 and dev == "cuda"
+
+
+def autocast(a, dev):
+    return torch.autocast("cuda", torch.bfloat16, enabled=use_bf16(a, dev))
+
+
 @torch.no_grad()
-def predict(model, feats, y, idx, bs, dev):
+def predict(model, feats, y, idx, a, dev):
     model.eval()
-    return torch.cat([torch.softmax(model(b), -1).cpu() for b, _ in batches(feats, y, idx, bs, False, None, dev)]).numpy()
+    out = []
+    for b, _ in batches(feats, y, idx, a.bs, False, None, dev):
+        with autocast(a, dev):
+            logits = model(b)
+        out.append(torch.softmax(logits.float(), -1).cpu())
+    return torch.cat(out).numpy()
 
 
 def default_out(a):
     j = lambda v: "-".join(map(str, dict.fromkeys(v)))          # one value if all channels share it
-    return f"results/val_{a.model}_k{j(a.k)}_w{j(a.wins)}_o{j(a.overlap)}_de{a.de}"
+    return f"results/val_{a.model}_k{j(a.k)}_w{j(a.wins)}_o{j(a.overlap)}_de{a.de}" + ("" if a.bf16 else "_fp32")
 
 
 def train_one(name, seed, a, chans, data, dev):
@@ -72,17 +86,20 @@ def train_one(name, seed, a, chans, data, dev):
     def train_epoch():
         model.train()
         for b, yb in batches(feats, y, fit_idx, a.bs, True, gen, dev):
-            loss = nn.functional.cross_entropy(model(b), yb.to(dev))
+            with autocast(a, dev):
+                logits = model(b)
+            loss = nn.functional.cross_entropy(logits.float(), yb.to(dev))
             opt.zero_grad(); loss.backward(); opt.step()
         return {"train_loss_last": loss.item()}
 
     best, best_epoch, history = fit(a.epochs, a.patience, train_epoch,
-                                    lambda: matthews_corrcoef(y[val_idx], predict(model, feats, y, val_idx, a.bs, dev).argmax(1)),
+                                    lambda: matthews_corrcoef(y[val_idx], predict(model, feats, y, val_idx, a, dev).argmax(1)),
                                     lambda: {k: v.detach().clone() for k, v in model.state_dict().items()}, model.load_state_dict)
-    val = metrics(y[val_idx], predict(model, feats, y, val_idx, a.bs, dev), n_classes)
+    val = metrics(y[val_idx], predict(model, feats, y, val_idx, a, dev), n_classes)
     return {"dataset": name, "seed": seed, **{f"val_{k}": float(v) for k, v in val.items()},
             "best_epoch": best_epoch, "epochs_run": len(history), "n_fit": len(fit_idx), "n_val": len(val_idx),
             "n_classes": n_classes, "n_params": sum(p.numel() for p in model.parameters()),
+            "precision": "bf16" if use_bf16(a, dev) else "fp32",
             "seconds": round(time.time() - t0, 1), "split_npz_sha256": sha256_file(SPLIT_NPZ),
             "history": history, "config": {k: v for k, v in vars(a).items() if k != "dry_run"}}
 

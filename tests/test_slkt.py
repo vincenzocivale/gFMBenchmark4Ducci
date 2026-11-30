@@ -112,5 +112,7 @@ def test_dry_run(capsys):
     out = capsys.readouterr().out
     assert "output folder: results/val_flat_k4-3_w256-16_o0.3-0.5_de128" in out
     assert "k4 w256 o0.3 step 179 (256 k-mers)" in out and "k3 w16 o0.5 step 8 (64 k-mers)" in out
+    main(["val", "--config", "configs/slkt_flat.yaml", "--datasets", "x", "--no-bf16", "--dry-run"])
+    assert "output folder: results/val_flat_k4-3_w256-16_o0.3-0.5_de128_fp32" in capsys.readouterr().out
     main(["pes"])
     assert "rope" in capsys.readouterr().out

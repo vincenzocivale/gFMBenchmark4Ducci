@@ -8,6 +8,7 @@ Central question: **when and why is a fixed bank of k-mer frequencies over windo
 
 - Frozen train/validation split, saved with hashes and checked on every run.
 - 3 seeds (42, 43, 44); validation MCC only; the validation script never loads the test split.
+- bf16 mixed precision for every method and every run (default of `kmerbench val`).
 - Still to fill in when the steps below start:
   - the search space and number of trials of each method (budget, see below);
   - a script that compares several validation runs and picks the global configuration of a method;
