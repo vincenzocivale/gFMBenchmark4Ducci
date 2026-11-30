@@ -1,0 +1,141 @@
+{
+ "dataset": "EMP/Yeast_H3K79me3",
+ "MCC": 0.5363082211502597,
+ "AUROC": 0.8419102269008106,
+ "F1": 0.7681033841446957,
+ "Accuracy": 0.7693018955154878,
+ "best_val_MCC": 0.5583204208131908,
+ "epochs_run": 16,
+ "n_train": 20185,
+ "n_test": 8652,
+ "n_classes": 2,
+ "n_params": 142274,
+ "seconds": 31.1,
+ "history": [
+  {
+   "epoch": 0,
+   "train_loss_last": 0.49520260095596313,
+   "val_MCC": 0.5509630021392817
+  },
+  {
+   "epoch": 1,
+   "train_loss_last": 0.4805285930633545,
+   "val_MCC": 0.5527627379386165
+  },
+  {
+   "epoch": 2,
+   "train_loss_last": 0.5226945281028748,
+   "val_MCC": 0.5549038551802467
+  },
+  {
+   "epoch": 3,
+   "train_loss_last": 0.4331170320510864,
+   "val_MCC": 0.5511321301391694
+  },
+  {
+   "epoch": 4,
+   "train_loss_last": 0.39165347814559937,
+   "val_MCC": 0.5517585210242435
+  },
+  {
+   "epoch": 5,
+   "train_loss_last": 0.33205634355545044,
+   "val_MCC": 0.5583204208131908
+  },
+  {
+   "epoch": 6,
+   "train_loss_last": 0.20142240822315216,
+   "val_MCC": 0.5528755298351062
+  },
+  {
+   "epoch": 7,
+   "train_loss_last": 0.26338550448417664,
+   "val_MCC": 0.5206950379153158
+  },
+  {
+   "epoch": 8,
+   "train_loss_last": 0.21054643392562866,
+   "val_MCC": 0.5262716484022979
+  },
+  {
+   "epoch": 9,
+   "train_loss_last": 0.16547511518001556,
+   "val_MCC": 0.49767499483192756
+  },
+  {
+   "epoch": 10,
+   "train_loss_last": 0.10834477096796036,
+   "val_MCC": 0.5169327097852676
+  },
+  {
+   "epoch": 11,
+   "train_loss_last": 0.15166674554347992,
+   "val_MCC": 0.4794692161758772
+  },
+  {
+   "epoch": 12,
+   "train_loss_last": 0.09479052573442459,
+   "val_MCC": 0.5067173607253639
+  },
+  {
+   "epoch": 13,
+   "train_loss_last": 0.07112480700016022,
+   "val_MCC": 0.50664654780822
+  },
+  {
+   "epoch": 14,
+   "train_loss_last": 0.06260686367750168,
+   "val_MCC": 0.5347221648101445
+  },
+  {
+   "epoch": 15,
+   "train_loss_last": 0.1993742287158966,
+   "val_MCC": 0.5029803182321387
+  }
+ ],
+ "config": {
+  "config": "configs/reference.yaml",
+  "model": "kmer",
+  "cgr_root": "/data2/home/vcivale/genome-cgr-embedding",
+  "data_root": "/data2/home/vcivale/genome-cgr-embedding/data/dna_foundation_benchmark",
+  "out": "results/pe/enformer_clsbias",
+  "datasets": null,
+  "de": 128,
+  "epochs": 100,
+  "patience": 10,
+  "bs": 256,
+  "lr": 0.001,
+  "seed": 42,
+  "encoder": "attention",
+  "pooling": "cls",
+  "pe": "enformer",
+  "pos_unit": "index",
+  "freq_transform": "standard",
+  "no_n": true,
+  "embed_mlp": true,
+  "ffn_mult": 0,
+  "k": [
+   4,
+   3
+  ],
+  "wins": [
+   256,
+   16
+  ],
+  "overlap": [
+   0.3,
+   0.5
+  ],
+  "fusion": "concat",
+  "dk": 64,
+  "kmeratt": null,
+  "rank": 8,
+  "alpha": 16,
+  "target_steps": 1500,
+  "min_steps": 300,
+  "lr_head": 0.001,
+  "pe_args": {
+   "cls_bias": true
+  }
+ }
+}

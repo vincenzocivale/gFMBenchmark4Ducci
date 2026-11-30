@@ -1,0 +1,116 @@
+{
+ "dataset": "EMP/Yeast_H3K9ac",
+ "MCC": 0.43627100232100335,
+ "AUROC": 0.7870358563415167,
+ "F1": 0.7180963784933803,
+ "Accuracy": 0.7210557888422315,
+ "best_val_MCC": 0.44692746047543136,
+ "epochs_run": 11,
+ "n_train": 19447,
+ "n_test": 8335,
+ "n_classes": 2,
+ "n_params": 142274,
+ "seconds": 21.5,
+ "history": [
+  {
+   "epoch": 0,
+   "train_loss_last": 0.5525767803192139,
+   "val_MCC": 0.44692746047543136
+  },
+  {
+   "epoch": 1,
+   "train_loss_last": 0.5390697121620178,
+   "val_MCC": 0.43952056699316044
+  },
+  {
+   "epoch": 2,
+   "train_loss_last": 0.4842108190059662,
+   "val_MCC": 0.4238788036090182
+  },
+  {
+   "epoch": 3,
+   "train_loss_last": 0.4948880672454834,
+   "val_MCC": 0.4466537616942854
+  },
+  {
+   "epoch": 4,
+   "train_loss_last": 0.39900872111320496,
+   "val_MCC": 0.41322101292521146
+  },
+  {
+   "epoch": 5,
+   "train_loss_last": 0.49552613496780396,
+   "val_MCC": 0.42302304241846317
+  },
+  {
+   "epoch": 6,
+   "train_loss_last": 0.3347814381122589,
+   "val_MCC": 0.4188941245482307
+  },
+  {
+   "epoch": 7,
+   "train_loss_last": 0.25266706943511963,
+   "val_MCC": 0.42194573564303295
+  },
+  {
+   "epoch": 8,
+   "train_loss_last": 0.46948185563087463,
+   "val_MCC": 0.4289127220235693
+  },
+  {
+   "epoch": 9,
+   "train_loss_last": 0.17498230934143066,
+   "val_MCC": 0.4207703881824804
+  },
+  {
+   "epoch": 10,
+   "train_loss_last": 0.21290402114391327,
+   "val_MCC": 0.4061123717975967
+  }
+ ],
+ "config": {
+  "config": "configs/reference.yaml",
+  "model": "kmer",
+  "cgr_root": "/data2/home/vcivale/genome-cgr-embedding",
+  "data_root": "/data2/home/vcivale/genome-cgr-embedding/data/dna_foundation_benchmark",
+  "out": "results/pe/enformer_clsbias",
+  "datasets": null,
+  "de": 128,
+  "epochs": 100,
+  "patience": 10,
+  "bs": 256,
+  "lr": 0.001,
+  "seed": 42,
+  "encoder": "attention",
+  "pooling": "cls",
+  "pe": "enformer",
+  "pos_unit": "index",
+  "freq_transform": "standard",
+  "no_n": true,
+  "embed_mlp": true,
+  "ffn_mult": 0,
+  "k": [
+   4,
+   3
+  ],
+  "wins": [
+   256,
+   16
+  ],
+  "overlap": [
+   0.3,
+   0.5
+  ],
+  "fusion": "concat",
+  "dk": 64,
+  "kmeratt": null,
+  "rank": 8,
+  "alpha": 16,
+  "target_steps": 1500,
+  "min_steps": 300,
+  "lr_head": 0.001,
+  "pe_args": {
+   "cls_bias": true
+  }
+ }
+}

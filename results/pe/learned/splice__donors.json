@@ -1,0 +1,204 @@
+{
+ "dataset": "splice/donors",
+ "MCC": 0.8422502620501574,
+ "AUROC": 0.9734136474096984,
+ "F1": 0.921114871037966,
+ "Accuracy": 0.9211165048543689,
+ "best_val_MCC": 0.8559614005743992,
+ "epochs_run": 29,
+ "n_train": 15381,
+ "n_test": 6592,
+ "n_classes": 2,
+ "n_params": 273282,
+ "seconds": 49.8,
+ "history": [
+  {
+   "epoch": 0,
+   "train_loss_last": 0.4452190399169922,
+   "val_MCC": 0.40636894519292266
+  },
+  {
+   "epoch": 1,
+   "train_loss_last": 0.4623018503189087,
+   "val_MCC": 0.4843251463252819
+  },
+  {
+   "epoch": 2,
+   "train_loss_last": 0.3077010214328766,
+   "val_MCC": 0.5383473136010607
+  },
+  {
+   "epoch": 3,
+   "train_loss_last": 0.041888609528541565,
+   "val_MCC": 0.7884183957148876
+  },
+  {
+   "epoch": 4,
+   "train_loss_last": 0.17635540664196014,
+   "val_MCC": 0.7934038400905106
+  },
+  {
+   "epoch": 5,
+   "train_loss_last": 0.03807272017002106,
+   "val_MCC": 0.8185269926840225
+  },
+  {
+   "epoch": 6,
+   "train_loss_last": 0.004208333790302277,
+   "val_MCC": 0.8011700153187507
+  },
+  {
+   "epoch": 7,
+   "train_loss_last": 0.038853421807289124,
+   "val_MCC": 0.7935256237299526
+  },
+  {
+   "epoch": 8,
+   "train_loss_last": 0.013493471778929234,
+   "val_MCC": 0.8230859632485422
+  },
+  {
+   "epoch": 9,
+   "train_loss_last": 0.0008554951637052,
+   "val_MCC": 0.7933787853045536
+  },
+  {
+   "epoch": 10,
+   "train_loss_last": 0.10572967678308487,
+   "val_MCC": 0.8391963961731519
+  },
+  {
+   "epoch": 11,
+   "train_loss_last": 0.026783624663949013,
+   "val_MCC": 0.8349636225273458
+  },
+  {
+   "epoch": 12,
+   "train_loss_last": 0.00862212385982275,
+   "val_MCC": 0.8138643315934282
+  },
+  {
+   "epoch": 13,
+   "train_loss_last": 6.268425931921229e-05,
+   "val_MCC": 0.8334379295964648
+  },
+  {
+   "epoch": 14,
+   "train_loss_last": 0.2504585385322571,
+   "val_MCC": 0.7953628454306204
+  },
+  {
+   "epoch": 15,
+   "train_loss_last": 0.034082017838954926,
+   "val_MCC": 0.841356443098645
+  },
+  {
+   "epoch": 16,
+   "train_loss_last": 0.008742012083530426,
+   "val_MCC": 0.84532003186837
+  },
+  {
+   "epoch": 17,
+   "train_loss_last": 0.00989939272403717,
+   "val_MCC": 0.8403175673737042
+  },
+  {
+   "epoch": 18,
+   "train_loss_last": 0.0006684600375592709,
+   "val_MCC": 0.8559614005743992
+  },
+  {
+   "epoch": 19,
+   "train_loss_last": 2.453926208545454e-05,
+   "val_MCC": 0.841030964646888
+  },
+  {
+   "epoch": 20,
+   "train_loss_last": 2.9470825211319607e-06,
+   "val_MCC": 0.8440653922706121
+  },
+  {
+   "epoch": 21,
+   "train_loss_last": 0.00025068572722375393,
+   "val_MCC": 0.8390398983199051
+  },
+  {
+   "epoch": 22,
+   "train_loss_last": 1.7661477613728493e-05,
+   "val_MCC": 0.8445401363059
+  },
+  {
+   "epoch": 23,
+   "train_loss_last": 1.5296795027097687e-05,
+   "val_MCC": 0.8485999802801859
+  },
+  {
+   "epoch": 24,
+   "train_loss_last": 0.0002658356388565153,
+   "val_MCC": 0.8431347147984005
+  },
+  {
+   "epoch": 25,
+   "train_loss_last": 7.148554868763313e-05,
+   "val_MCC": 0.8324271801192599
+  },
+  {
+   "epoch": 26,
+   "train_loss_last": 4.841129339183681e-06,
+   "val_MCC": 0.835158065568863
+  },
+  {
+   "epoch": 27,
+   "train_loss_last": 6.099229267420014e-06,
+   "val_MCC": 0.8478049143903671
+  },
+  {
+   "epoch": 28,
+   "train_loss_last": 2.992037479998544e-05,
+   "val_MCC": 0.843735741095056
+  }
+ ],
+ "config": {
+  "config": "configs/reference.yaml",
+  "model": "kmer",
+  "cgr_root": "/data2/home/vcivale/genome-cgr-embedding",
+  "data_root": "/data2/home/vcivale/genome-cgr-embedding/data/dna_foundation_benchmark",
+  "out": "results/pe/learned",
+  "datasets": null,
+  "de": 128,
+  "epochs": 100,
+  "patience": 10,
+  "bs": 256,
+  "lr": 0.001,
+  "seed": 42,
+  "encoder": "attention",
+  "pooling": "cls",
+  "pe": "learned",
+  "pos_unit": "index",
+  "freq_transform": "standard",
+  "no_n": true,
+  "embed_mlp": true,
+  "ffn_mult": 0,
+  "k": [
+   4,
+   3
+  ],
+  "wins": [
+   256,
+   16
+  ],
+  "overlap": [
+   0.3,
+   0.5
+  ],
+  "fusion": "concat",
+  "dk": 64,
+  "kmeratt": null,
+  "rank": 8,
+  "alpha": 16,
+  "target_steps": 1500,
+  "min_steps": 300,
+  "lr_head": 0.001,
+  "pe_args": {}
+ }
+}

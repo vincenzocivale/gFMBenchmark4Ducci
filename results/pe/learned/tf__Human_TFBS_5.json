@@ -1,0 +1,204 @@
+{
+ "dataset": "tf/Human_TFBS_5",
+ "MCC": 0.6713811087565374,
+ "AUROC": 0.8994116758096445,
+ "F1": 0.8355558041089914,
+ "Accuracy": 0.835581653705761,
+ "best_val_MCC": 0.6657894103525002,
+ "epochs_run": 29,
+ "n_train": 14699,
+ "n_test": 6301,
+ "n_classes": 2,
+ "n_params": 273282,
+ "seconds": 43.5,
+ "history": [
+  {
+   "epoch": 0,
+   "train_loss_last": 0.42179539799690247,
+   "val_MCC": 0.5717594086231965
+  },
+  {
+   "epoch": 1,
+   "train_loss_last": 0.47932565212249756,
+   "val_MCC": 0.6090441506325628
+  },
+  {
+   "epoch": 2,
+   "train_loss_last": 0.36290574073791504,
+   "val_MCC": 0.5933208488074809
+  },
+  {
+   "epoch": 3,
+   "train_loss_last": 0.2827557325363159,
+   "val_MCC": 0.6235501147577678
+  },
+  {
+   "epoch": 4,
+   "train_loss_last": 0.29112708568573,
+   "val_MCC": 0.6211957577330981
+  },
+  {
+   "epoch": 5,
+   "train_loss_last": 0.22246989607810974,
+   "val_MCC": 0.6336643773636365
+  },
+  {
+   "epoch": 6,
+   "train_loss_last": 0.1728275567293167,
+   "val_MCC": 0.6219160806910665
+  },
+  {
+   "epoch": 7,
+   "train_loss_last": 0.19475887715816498,
+   "val_MCC": 0.6258933525429186
+  },
+  {
+   "epoch": 8,
+   "train_loss_last": 0.11187415570020676,
+   "val_MCC": 0.6334132968311145
+  },
+  {
+   "epoch": 9,
+   "train_loss_last": 0.10355167835950851,
+   "val_MCC": 0.6094643029764636
+  },
+  {
+   "epoch": 10,
+   "train_loss_last": 0.04145326465368271,
+   "val_MCC": 0.644074143512134
+  },
+  {
+   "epoch": 11,
+   "train_loss_last": 0.04111180454492569,
+   "val_MCC": 0.6473835896174904
+  },
+  {
+   "epoch": 12,
+   "train_loss_last": 0.07391764223575592,
+   "val_MCC": 0.6479939964396227
+  },
+  {
+   "epoch": 13,
+   "train_loss_last": 0.03233668580651283,
+   "val_MCC": 0.6384948471718601
+  },
+  {
+   "epoch": 14,
+   "train_loss_last": 0.012504377402365208,
+   "val_MCC": 0.6442270584543304
+  },
+  {
+   "epoch": 15,
+   "train_loss_last": 0.04566916450858116,
+   "val_MCC": 0.6490421775320584
+  },
+  {
+   "epoch": 16,
+   "train_loss_last": 0.03721561282873154,
+   "val_MCC": 0.6467111365344246
+  },
+  {
+   "epoch": 17,
+   "train_loss_last": 0.054222315549850464,
+   "val_MCC": 0.6356589642086563
+  },
+  {
+   "epoch": 18,
+   "train_loss_last": 0.045893244445323944,
+   "val_MCC": 0.6657894103525002
+  },
+  {
+   "epoch": 19,
+   "train_loss_last": 0.02413160353899002,
+   "val_MCC": 0.655791558447173
+  },
+  {
+   "epoch": 20,
+   "train_loss_last": 0.01388551201671362,
+   "val_MCC": 0.6328083894507919
+  },
+  {
+   "epoch": 21,
+   "train_loss_last": 0.0012741867685690522,
+   "val_MCC": 0.656225229941581
+  },
+  {
+   "epoch": 22,
+   "train_loss_last": 0.023070266470313072,
+   "val_MCC": 0.6573862772029324
+  },
+  {
+   "epoch": 23,
+   "train_loss_last": 0.02907199040055275,
+   "val_MCC": 0.6490661037051259
+  },
+  {
+   "epoch": 24,
+   "train_loss_last": 0.021249935030937195,
+   "val_MCC": 0.6406576424191324
+  },
+  {
+   "epoch": 25,
+   "train_loss_last": 0.013367523439228535,
+   "val_MCC": 0.6317683457411027
+  },
+  {
+   "epoch": 26,
+   "train_loss_last": 0.020265912637114525,
+   "val_MCC": 0.6362250207505762
+  },
+  {
+   "epoch": 27,
+   "train_loss_last": 0.008874312043190002,
+   "val_MCC": 0.647634033077095
+  },
+  {
+   "epoch": 28,
+   "train_loss_last": 0.018690235912799835,
+   "val_MCC": 0.648441185703848
+  }
+ ],
+ "config": {
+  "config": "configs/reference.yaml",
+  "model": "kmer",
+  "cgr_root": "/data2/home/vcivale/genome-cgr-embedding",
+  "data_root": "/data2/home/vcivale/genome-cgr-embedding/data/dna_foundation_benchmark",
+  "out": "results/pe/learned",
+  "datasets": null,
+  "de": 128,
+  "epochs": 100,
+  "patience": 10,
+  "bs": 256,
+  "lr": 0.001,
+  "seed": 42,
+  "encoder": "attention",
+  "pooling": "cls",
+  "pe": "learned",
+  "pos_unit": "index",
+  "freq_transform": "standard",
+  "no_n": true,
+  "embed_mlp": true,
+  "ffn_mult": 0,
+  "k": [
+   4,
+   3
+  ],
+  "wins": [
+   256,
+   16
+  ],
+  "overlap": [
+   0.3,
+   0.5
+  ],
+  "fusion": "concat",
+  "dk": 64,
+  "kmeratt": null,
+  "rank": 8,
+  "alpha": 16,
+  "target_steps": 1500,
+  "min_steps": 300,
+  "lr_head": 0.001,
+  "pe_args": {}
+ }
+}

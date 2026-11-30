@@ -1,0 +1,126 @@
+{
+ "dataset": "EMP/Yeast_H3K4me1",
+ "MCC": 0.3108418627954165,
+ "AUROC": 0.7105191371495718,
+ "F1": 0.6554200430609782,
+ "Accuracy": 0.6581439393939394,
+ "best_val_MCC": 0.32600025141562483,
+ "epochs_run": 13,
+ "n_train": 22173,
+ "n_test": 9504,
+ "n_classes": 2,
+ "n_params": 142210,
+ "seconds": 16.9,
+ "history": [
+  {
+   "epoch": 0,
+   "train_loss_last": 0.6131030321121216,
+   "val_MCC": 0.2843617025549779
+  },
+  {
+   "epoch": 1,
+   "train_loss_last": 0.6053896546363831,
+   "val_MCC": 0.314033237559
+  },
+  {
+   "epoch": 2,
+   "train_loss_last": 0.6345304846763611,
+   "val_MCC": 0.32600025141562483
+  },
+  {
+   "epoch": 3,
+   "train_loss_last": 0.53521329164505,
+   "val_MCC": 0.3052179267862978
+  },
+  {
+   "epoch": 4,
+   "train_loss_last": 0.4115920066833496,
+   "val_MCC": 0.290847514871975
+  },
+  {
+   "epoch": 5,
+   "train_loss_last": 0.4351981282234192,
+   "val_MCC": 0.2879601244397123
+  },
+  {
+   "epoch": 6,
+   "train_loss_last": 0.3760039508342743,
+   "val_MCC": 0.2890327208245946
+  },
+  {
+   "epoch": 7,
+   "train_loss_last": 0.35267677903175354,
+   "val_MCC": 0.2794843100953406
+  },
+  {
+   "epoch": 8,
+   "train_loss_last": 0.26502320170402527,
+   "val_MCC": 0.2584507604009044
+  },
+  {
+   "epoch": 9,
+   "train_loss_last": 0.2580052614212036,
+   "val_MCC": 0.26740503076126837
+  },
+  {
+   "epoch": 10,
+   "train_loss_last": 0.262437641620636,
+   "val_MCC": 0.26462060262471276
+  },
+  {
+   "epoch": 11,
+   "train_loss_last": 0.1805761456489563,
+   "val_MCC": 0.27825235367004
+  },
+  {
+   "epoch": 12,
+   "train_loss_last": 0.29320842027664185,
+   "val_MCC": 0.2678816734859901
+  }
+ ],
+ "config": {
+  "config": "configs/reference.yaml",
+  "model": "kmer",
+  "cgr_root": "/data2/home/vcivale/genome-cgr-embedding",
+  "data_root": "/data2/home/vcivale/genome-cgr-embedding/data/dna_foundation_benchmark",
+  "out": "results/pe/alibi_clsbias",
+  "datasets": null,
+  "de": 128,
+  "epochs": 100,
+  "patience": 10,
+  "bs": 256,
+  "lr": 0.001,
+  "seed": 42,
+  "encoder": "attention",
+  "pooling": "cls",
+  "pe": "alibi",
+  "pos_unit": "index",
+  "freq_transform": "standard",
+  "no_n": true,
+  "embed_mlp": true,
+  "ffn_mult": 0,
+  "k": [
+   4,
+   3
+  ],
+  "wins": [
+   256,
+   16
+  ],
+  "overlap": [
+   0.3,
+   0.5
+  ],
+  "fusion": "concat",
+  "dk": 64,
+  "kmeratt": null,
+  "rank": 8,
+  "alpha": 16,
+  "target_steps": 1500,
+  "min_steps": 300,
+  "lr_head": 0.001,
+  "pe_args": {
+   "cls_bias": true
+  }
+ }
+}

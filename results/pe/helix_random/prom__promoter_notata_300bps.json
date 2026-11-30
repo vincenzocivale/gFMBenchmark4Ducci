@@ -1,0 +1,124 @@
+{
+ "dataset": "prom/promoter_notata_300bps",
+ "MCC": 0.8893356806791254,
+ "AUROC": 0.9859415560844422,
+ "F1": 0.9444601566756767,
+ "Accuracy": 0.9444723618090453,
+ "best_val_MCC": 0.8878715764652273,
+ "epochs_run": 13,
+ "n_train": 37146,
+ "n_test": 15920,
+ "n_classes": 2,
+ "n_params": 142722,
+ "seconds": 32.2,
+ "history": [
+  {
+   "epoch": 0,
+   "train_loss_last": 0.1381291300058365,
+   "val_MCC": 0.8766940720070782
+  },
+  {
+   "epoch": 1,
+   "train_loss_last": 0.10771704465150833,
+   "val_MCC": 0.8821209695797528
+  },
+  {
+   "epoch": 2,
+   "train_loss_last": 0.05086249113082886,
+   "val_MCC": 0.8878715764652273
+  },
+  {
+   "epoch": 3,
+   "train_loss_last": 0.10287835448980331,
+   "val_MCC": 0.8853236422797731
+  },
+  {
+   "epoch": 4,
+   "train_loss_last": 0.06472326070070267,
+   "val_MCC": 0.8791282459766514
+  },
+  {
+   "epoch": 5,
+   "train_loss_last": 0.06572124361991882,
+   "val_MCC": 0.8831977140728619
+  },
+  {
+   "epoch": 6,
+   "train_loss_last": 0.06498056650161743,
+   "val_MCC": 0.8762387152105923
+  },
+  {
+   "epoch": 7,
+   "train_loss_last": 0.03775355964899063,
+   "val_MCC": 0.8713387444966678
+  },
+  {
+   "epoch": 8,
+   "train_loss_last": 0.022741932421922684,
+   "val_MCC": 0.8746180899730275
+  },
+  {
+   "epoch": 9,
+   "train_loss_last": 0.03339517489075661,
+   "val_MCC": 0.8726644370679458
+  },
+  {
+   "epoch": 10,
+   "train_loss_last": 0.02046697400510311,
+   "val_MCC": 0.8660861756887388
+  },
+  {
+   "epoch": 11,
+   "train_loss_last": 0.018553433939814568,
+   "val_MCC": 0.8681683955167043
+  },
+  {
+   "epoch": 12,
+   "train_loss_last": 0.0312261451035738,
+   "val_MCC": 0.8713877254084944
+  }
+ ],
+ "config": {
+  "config": "configs/reference.yaml",
+  "model": "kmer",
+  "cgr_root": "/data2/home/vcivale/genome-cgr-embedding",
+  "data_root": "/data2/home/vcivale/genome-cgr-embedding/data/dna_foundation_benchmark",
+  "out": "results/pe/helix_random",
+  "datasets": null,
+  "de": 128,
+  "epochs": 100,
+  "patience": 10,
+  "bs": 256,
+  "lr": 0.001,
+  "seed": 42,
+  "encoder": "attention",
+  "pooling": "cls",
+  "pe": "helix_random",
+  "pos_unit": "index",
+  "freq_transform": "standard",
+  "no_n": true,
+  "embed_mlp": true,
+  "ffn_mult": 0,
+  "k": [
+   4,
+   3
+  ],
+  "wins": [
+   256,
+   16
+  ],
+  "overlap": [
+   0.3,
+   0.5
+  ],
+  "fusion": "concat",
+  "dk": 64,
+  "kmeratt": null,
+  "rank": 8,
+  "alpha": 16,
+  "target_steps": 1500,
+  "min_steps": 300,
+  "lr_head": 0.001,
+  "pe_args": {}
+ }
+}

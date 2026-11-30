@@ -1,0 +1,119 @@
+{
+ "dataset": "mouse/mouse_TFBS_5",
+ "MCC": 0.4079385740108116,
+ "AUROC": 0.7759857154044953,
+ "F1": 0.7013901589497324,
+ "Accuracy": 0.7024778761061947,
+ "best_val_MCC": 0.4365318540957744,
+ "epochs_run": 12,
+ "n_train": 13180,
+ "n_test": 5650,
+ "n_classes": 2,
+ "n_params": 142210,
+ "seconds": 13.6,
+ "history": [
+  {
+   "epoch": 0,
+   "train_loss_last": 0.6127456426620483,
+   "val_MCC": 0.4127698728407636
+  },
+  {
+   "epoch": 1,
+   "train_loss_last": 0.5849660634994507,
+   "val_MCC": 0.4365318540957744
+  },
+  {
+   "epoch": 2,
+   "train_loss_last": 0.6381553411483765,
+   "val_MCC": 0.41232434605040413
+  },
+  {
+   "epoch": 3,
+   "train_loss_last": 0.44207489490509033,
+   "val_MCC": 0.4110431879885765
+  },
+  {
+   "epoch": 4,
+   "train_loss_last": 0.4050551652908325,
+   "val_MCC": 0.3880685219596348
+  },
+  {
+   "epoch": 5,
+   "train_loss_last": 0.43017226457595825,
+   "val_MCC": 0.3672437839245029
+  },
+  {
+   "epoch": 6,
+   "train_loss_last": 0.2740556597709656,
+   "val_MCC": 0.36998474797524905
+  },
+  {
+   "epoch": 7,
+   "train_loss_last": 0.22290769219398499,
+   "val_MCC": 0.3055159359318446
+  },
+  {
+   "epoch": 8,
+   "train_loss_last": 0.29153433442115784,
+   "val_MCC": 0.3601154216124559
+  },
+  {
+   "epoch": 9,
+   "train_loss_last": 0.04766487702727318,
+   "val_MCC": 0.3164355535832737
+  },
+  {
+   "epoch": 10,
+   "train_loss_last": 0.2663407325744629,
+   "val_MCC": 0.34903334835799865
+  },
+  {
+   "epoch": 11,
+   "train_loss_last": 0.20738179981708527,
+   "val_MCC": 0.3164355535832737
+  }
+ ],
+ "config": {
+  "config": "configs/reference.yaml",
+  "model": "kmer",
+  "cgr_root": "/data2/home/vcivale/genome-cgr-embedding",
+  "data_root": "/data2/home/vcivale/genome-cgr-embedding/data/dna_foundation_benchmark",
+  "out": "results/pe/sinusoidal",
+  "datasets": null,
+  "de": 128,
+  "epochs": 100,
+  "patience": 10,
+  "bs": 256,
+  "lr": 0.001,
+  "seed": 42,
+  "encoder": "attention",
+  "pooling": "cls",
+  "pe": "sinusoidal",
+  "pos_unit": "index",
+  "freq_transform": "standard",
+  "no_n": true,
+  "embed_mlp": true,
+  "ffn_mult": 0,
+  "k": [
+   4,
+   3
+  ],
+  "wins": [
+   256,
+   16
+  ],
+  "overlap": [
+   0.3,
+   0.5
+  ],
+  "fusion": "concat",
+  "dk": 64,
+  "kmeratt": null,
+  "rank": 8,
+  "alpha": 16,
+  "target_steps": 1500,
+  "min_steps": 300,
+  "lr_head": 0.001,
+  "pe_args": {}
+ }
+}

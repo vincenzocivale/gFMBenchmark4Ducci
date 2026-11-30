@@ -1,0 +1,199 @@
+{
+ "dataset": "enhancers/enhancer",
+ "MCC": 0.5261125892611261,
+ "AUROC": 0.8144250000000001,
+ "F1": 0.7622488753746144,
+ "Accuracy": 0.7625,
+ "best_val_MCC": 0.8680795979195703,
+ "epochs_run": 28,
+ "n_train": 14968,
+ "n_test": 400,
+ "n_classes": 2,
+ "n_params": 143234,
+ "seconds": 32.3,
+ "history": [
+  {
+   "epoch": 0,
+   "train_loss_last": 0.21242158114910126,
+   "val_MCC": 0.8045971823494588
+  },
+  {
+   "epoch": 1,
+   "train_loss_last": 0.16979940235614777,
+   "val_MCC": 0.8122582910933678
+  },
+  {
+   "epoch": 2,
+   "train_loss_last": 0.11824556440114975,
+   "val_MCC": 0.8193658854601419
+  },
+  {
+   "epoch": 3,
+   "train_loss_last": 0.15880337357521057,
+   "val_MCC": 0.8331268579481703
+  },
+  {
+   "epoch": 4,
+   "train_loss_last": 0.06597509980201721,
+   "val_MCC": 0.8256868732932102
+  },
+  {
+   "epoch": 5,
+   "train_loss_last": 0.07101389020681381,
+   "val_MCC": 0.8095400622154111
+  },
+  {
+   "epoch": 6,
+   "train_loss_last": 0.03682837635278702,
+   "val_MCC": 0.8557380800719845
+  },
+  {
+   "epoch": 7,
+   "train_loss_last": 0.057722993195056915,
+   "val_MCC": 0.8558228933379888
+  },
+  {
+   "epoch": 8,
+   "train_loss_last": 0.04058101400732994,
+   "val_MCC": 0.8438163938031887
+  },
+  {
+   "epoch": 9,
+   "train_loss_last": 0.03307947888970375,
+   "val_MCC": 0.8557396247870798
+  },
+  {
+   "epoch": 10,
+   "train_loss_last": 0.010246329009532928,
+   "val_MCC": 0.8421646995912824
+  },
+  {
+   "epoch": 11,
+   "train_loss_last": 0.01945461332798004,
+   "val_MCC": 0.856154653473089
+  },
+  {
+   "epoch": 12,
+   "train_loss_last": 0.0070151062682271,
+   "val_MCC": 0.8463624920891807
+  },
+  {
+   "epoch": 13,
+   "train_loss_last": 0.014818338677287102,
+   "val_MCC": 0.8559089839572652
+  },
+  {
+   "epoch": 14,
+   "train_loss_last": 0.001954662846401334,
+   "val_MCC": 0.8544382898530672
+  },
+  {
+   "epoch": 15,
+   "train_loss_last": 0.008170030079782009,
+   "val_MCC": 0.8544382898530672
+  },
+  {
+   "epoch": 16,
+   "train_loss_last": 0.02628985606133938,
+   "val_MCC": 0.8610553822208578
+  },
+  {
+   "epoch": 17,
+   "train_loss_last": 0.00015043644816614687,
+   "val_MCC": 0.8680795979195703
+  },
+  {
+   "epoch": 18,
+   "train_loss_last": 0.01651516743004322,
+   "val_MCC": 0.845706977333089
+  },
+  {
+   "epoch": 19,
+   "train_loss_last": 0.0038072066381573677,
+   "val_MCC": 0.8399820503291154
+  },
+  {
+   "epoch": 20,
+   "train_loss_last": 0.0010895548621192575,
+   "val_MCC": 0.8558628792904494
+  },
+  {
+   "epoch": 21,
+   "train_loss_last": 0.0005133702652528882,
+   "val_MCC": 0.8583833703404896
+  },
+  {
+   "epoch": 22,
+   "train_loss_last": 0.0010893171420320868,
+   "val_MCC": 0.8570857384495651
+  },
+  {
+   "epoch": 23,
+   "train_loss_last": 1.7691661923890933e-05,
+   "val_MCC": 0.8518763974161384
+  },
+  {
+   "epoch": 24,
+   "train_loss_last": 7.478546649508644e-06,
+   "val_MCC": 0.8534109268369827
+  },
+  {
+   "epoch": 25,
+   "train_loss_last": 6.034171292412793e-06,
+   "val_MCC": 0.8547819707743095
+  },
+  {
+   "epoch": 26,
+   "train_loss_last": 7.864716280892026e-06,
+   "val_MCC": 0.8574551901064461
+  },
+  {
+   "epoch": 27,
+   "train_loss_last": 1.6481997590744868e-05,
+   "val_MCC": 0.8574551901064461
+  }
+ ],
+ "config": {
+  "config": "configs/reference.yaml",
+  "model": "kmer",
+  "cgr_root": "/data2/home/vcivale/genome-cgr-embedding",
+  "data_root": "/data2/home/vcivale/genome-cgr-embedding/data/dna_foundation_benchmark",
+  "out": "results/pe/cpe",
+  "datasets": null,
+  "de": 128,
+  "epochs": 100,
+  "patience": 10,
+  "bs": 256,
+  "lr": 0.001,
+  "seed": 42,
+  "encoder": "attention",
+  "pooling": "cls",
+  "pe": "cpe",
+  "pos_unit": "index",
+  "freq_transform": "standard",
+  "no_n": true,
+  "embed_mlp": true,
+  "ffn_mult": 0,
+  "k": [
+   4,
+   3
+  ],
+  "wins": [
+   256,
+   16
+  ],
+  "overlap": [
+   0.3,
+   0.5
+  ],
+  "fusion": "concat",
+  "dk": 64,
+  "kmeratt": null,
+  "rank": 8,
+  "alpha": 16,
+  "target_steps": 1500,
+  "min_steps": 300,
+  "lr_head": 0.001,
+  "pe_args": {}
+ }
+}

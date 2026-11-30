@@ -1,0 +1,129 @@
+{
+ "dataset": "iPro-WAEL/Promoter_R_capsulatus",
+ "MCC": 0.34649458640430825,
+ "AUROC": 0.7476025062055816,
+ "F1": 0.6693796177643908,
+ "Accuracy": 0.6705511811023622,
+ "best_val_MCC": 0.34862965330659273,
+ "epochs_run": 14,
+ "n_train": 7406,
+ "n_test": 3175,
+ "n_classes": 2,
+ "n_params": 142210,
+ "seconds": 6.4,
+ "history": [
+  {
+   "epoch": 0,
+   "train_loss_last": 0.718059241771698,
+   "val_MCC": 0.33846581017910915
+  },
+  {
+   "epoch": 1,
+   "train_loss_last": 0.6274462342262268,
+   "val_MCC": 0.30496583099333163
+  },
+  {
+   "epoch": 2,
+   "train_loss_last": 0.3194516599178314,
+   "val_MCC": 0.3431897709527806
+  },
+  {
+   "epoch": 3,
+   "train_loss_last": 0.3570823669433594,
+   "val_MCC": 0.34862965330659273
+  },
+  {
+   "epoch": 4,
+   "train_loss_last": 0.22513256967067719,
+   "val_MCC": 0.34115370784624005
+  },
+  {
+   "epoch": 5,
+   "train_loss_last": 0.1746583878993988,
+   "val_MCC": 0.3121397406647794
+  },
+  {
+   "epoch": 6,
+   "train_loss_last": 0.08990851044654846,
+   "val_MCC": 0.2980955706844822
+  },
+  {
+   "epoch": 7,
+   "train_loss_last": 0.13721352815628052,
+   "val_MCC": 0.32272730653944076
+  },
+  {
+   "epoch": 8,
+   "train_loss_last": 0.03846897557377815,
+   "val_MCC": 0.3069852751321518
+  },
+  {
+   "epoch": 9,
+   "train_loss_last": 0.004878899548202753,
+   "val_MCC": 0.2977064165669447
+  },
+  {
+   "epoch": 10,
+   "train_loss_last": 0.027185875922441483,
+   "val_MCC": 0.31655457343490445
+  },
+  {
+   "epoch": 11,
+   "train_loss_last": 0.012418136931955814,
+   "val_MCC": 0.2764937336053629
+  },
+  {
+   "epoch": 12,
+   "train_loss_last": 0.01110613252967596,
+   "val_MCC": 0.31963826504130405
+  },
+  {
+   "epoch": 13,
+   "train_loss_last": 0.00010611407196847722,
+   "val_MCC": 0.30067785534419594
+  }
+ ],
+ "config": {
+  "config": "configs/reference.yaml",
+  "model": "kmer",
+  "cgr_root": "/data2/home/vcivale/genome-cgr-embedding",
+  "data_root": "/data2/home/vcivale/genome-cgr-embedding/data/dna_foundation_benchmark",
+  "out": "results/pe/none",
+  "datasets": null,
+  "de": 128,
+  "epochs": 100,
+  "patience": 10,
+  "bs": 256,
+  "lr": 0.001,
+  "seed": 42,
+  "encoder": "attention",
+  "pooling": "cls",
+  "pe": "none",
+  "pos_unit": "index",
+  "freq_transform": "standard",
+  "no_n": true,
+  "embed_mlp": true,
+  "ffn_mult": 0,
+  "k": [
+   4,
+   3
+  ],
+  "wins": [
+   256,
+   16
+  ],
+  "overlap": [
+   0.3,
+   0.5
+  ],
+  "fusion": "concat",
+  "dk": 64,
+  "kmeratt": null,
+  "rank": 8,
+  "alpha": 16,
+  "target_steps": 1500,
+  "min_steps": 300,
+  "lr_head": 0.001,
+  "pe_args": {}
+ }
+}

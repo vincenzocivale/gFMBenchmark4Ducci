@@ -1,0 +1,131 @@
+{
+ "dataset": "enhancers/enhancer_strength",
+ "MCC": 0.3866732145266259,
+ "AUROC": 0.7408305555555555,
+ "F1": 0.5035686948610619,
+ "Accuracy": 0.595,
+ "best_val_MCC": 0.7573230982149253,
+ "epochs_run": 14,
+ "n_train": 14968,
+ "n_test": 400,
+ "n_classes": 3,
+ "n_params": 142531,
+ "seconds": 18.9,
+ "history": [
+  {
+   "epoch": 0,
+   "train_loss_last": 0.4166579246520996,
+   "val_MCC": 0.7568559313188551
+  },
+  {
+   "epoch": 1,
+   "train_loss_last": 0.34091341495513916,
+   "val_MCC": 0.7555488619971804
+  },
+  {
+   "epoch": 2,
+   "train_loss_last": 0.3408244848251343,
+   "val_MCC": 0.7527627610421689
+  },
+  {
+   "epoch": 3,
+   "train_loss_last": 0.3260336220264435,
+   "val_MCC": 0.7573230982149253
+  },
+  {
+   "epoch": 4,
+   "train_loss_last": 0.1652327924966812,
+   "val_MCC": 0.7488244812590159
+  },
+  {
+   "epoch": 5,
+   "train_loss_last": 0.2324073612689972,
+   "val_MCC": 0.7560268354445696
+  },
+  {
+   "epoch": 6,
+   "train_loss_last": 0.1656757891178131,
+   "val_MCC": 0.7404097873764225
+  },
+  {
+   "epoch": 7,
+   "train_loss_last": 0.1663701832294464,
+   "val_MCC": 0.7282360312778332
+  },
+  {
+   "epoch": 8,
+   "train_loss_last": 0.172573059797287,
+   "val_MCC": 0.7294791169830747
+  },
+  {
+   "epoch": 9,
+   "train_loss_last": 0.18810169398784637,
+   "val_MCC": 0.7195416845626147
+  },
+  {
+   "epoch": 10,
+   "train_loss_last": 0.11994461715221405,
+   "val_MCC": 0.7337316245970259
+  },
+  {
+   "epoch": 11,
+   "train_loss_last": 0.16442561149597168,
+   "val_MCC": 0.7345688289867589
+  },
+  {
+   "epoch": 12,
+   "train_loss_last": 0.14914128184318542,
+   "val_MCC": 0.7185630371172811
+  },
+  {
+   "epoch": 13,
+   "train_loss_last": 0.1124441847205162,
+   "val_MCC": 0.7308719803947508
+  }
+ ],
+ "config": {
+  "config": "configs/reference.yaml",
+  "model": "kmer",
+  "cgr_root": "/data2/home/vcivale/genome-cgr-embedding",
+  "data_root": "/data2/home/vcivale/genome-cgr-embedding/data/dna_foundation_benchmark",
+  "out": "results/pe/enformer_clsbias",
+  "datasets": null,
+  "de": 128,
+  "epochs": 100,
+  "patience": 10,
+  "bs": 256,
+  "lr": 0.001,
+  "seed": 42,
+  "encoder": "attention",
+  "pooling": "cls",
+  "pe": "enformer",
+  "pos_unit": "index",
+  "freq_transform": "standard",
+  "no_n": true,
+  "embed_mlp": true,
+  "ffn_mult": 0,
+  "k": [
+   4,
+   3
+  ],
+  "wins": [
+   256,
+   16
+  ],
+  "overlap": [
+   0.3,
+   0.5
+  ],
+  "fusion": "concat",
+  "dk": 64,
+  "kmeratt": null,
+  "rank": 8,
+  "alpha": 16,
+  "target_steps": 1500,
+  "min_steps": 300,
+  "lr_head": 0.001,
+  "pe_args": {
+   "cls_bias": true
+  }
+ }
+}

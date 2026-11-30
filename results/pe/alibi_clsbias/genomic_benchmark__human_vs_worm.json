@@ -1,0 +1,136 @@
+{
+ "dataset": "genomic_benchmark/human_vs_worm",
+ "MCC": 0.911511899977564,
+ "AUROC": 0.9924280928000001,
+ "F1": 0.9557182535987727,
+ "Accuracy": 0.95572,
+ "best_val_MCC": 0.9085535236359756,
+ "epochs_run": 15,
+ "n_train": 75000,
+ "n_test": 25000,
+ "n_classes": 2,
+ "n_params": 142210,
+ "seconds": 52.8,
+ "history": [
+  {
+   "epoch": 0,
+   "train_loss_last": 0.11449843645095825,
+   "val_MCC": 0.90258538199483
+  },
+  {
+   "epoch": 1,
+   "train_loss_last": 0.10708414018154144,
+   "val_MCC": 0.9080310269413543
+  },
+  {
+   "epoch": 2,
+   "train_loss_last": 0.07405995577573776,
+   "val_MCC": 0.906137972771631
+  },
+  {
+   "epoch": 3,
+   "train_loss_last": 0.11610187590122223,
+   "val_MCC": 0.9084435598689632
+  },
+  {
+   "epoch": 4,
+   "train_loss_last": 0.060257330536842346,
+   "val_MCC": 0.9085535236359756
+  },
+  {
+   "epoch": 5,
+   "train_loss_last": 0.07538356631994247,
+   "val_MCC": 0.9032650374241261
+  },
+  {
+   "epoch": 6,
+   "train_loss_last": 0.03243239223957062,
+   "val_MCC": 0.9021381990049492
+  },
+  {
+   "epoch": 7,
+   "train_loss_last": 0.030967410653829575,
+   "val_MCC": 0.9051605185747678
+  },
+  {
+   "epoch": 8,
+   "train_loss_last": 0.03921332210302353,
+   "val_MCC": 0.9061957139658229
+  },
+  {
+   "epoch": 9,
+   "train_loss_last": 0.065264992415905,
+   "val_MCC": 0.8987080800891843
+  },
+  {
+   "epoch": 10,
+   "train_loss_last": 0.04622863233089447,
+   "val_MCC": 0.9002954765828833
+  },
+  {
+   "epoch": 11,
+   "train_loss_last": 0.0368628203868866,
+   "val_MCC": 0.8930456201005699
+  },
+  {
+   "epoch": 12,
+   "train_loss_last": 0.020906701683998108,
+   "val_MCC": 0.9002994461659123
+  },
+  {
+   "epoch": 13,
+   "train_loss_last": 0.011400713585317135,
+   "val_MCC": 0.9000038720249876
+  },
+  {
+   "epoch": 14,
+   "train_loss_last": 0.04874543100595474,
+   "val_MCC": 0.9019405566637267
+  }
+ ],
+ "config": {
+  "config": "configs/reference.yaml",
+  "model": "kmer",
+  "cgr_root": "/data2/home/vcivale/genome-cgr-embedding",
+  "data_root": "/data2/home/vcivale/genome-cgr-embedding/data/dna_foundation_benchmark",
+  "out": "results/pe/alibi_clsbias",
+  "datasets": null,
+  "de": 128,
+  "epochs": 100,
+  "patience": 10,
+  "bs": 256,
+  "lr": 0.001,
+  "seed": 42,
+  "encoder": "attention",
+  "pooling": "cls",
+  "pe": "alibi",
+  "pos_unit": "index",
+  "freq_transform": "standard",
+  "no_n": true,
+  "embed_mlp": true,
+  "ffn_mult": 0,
+  "k": [
+   4,
+   3
+  ],
+  "wins": [
+   256,
+   16
+  ],
+  "overlap": [
+   0.3,
+   0.5
+  ],
+  "fusion": "concat",
+  "dk": 64,
+  "kmeratt": null,
+  "rank": 8,
+  "alpha": 16,
+  "target_steps": 1500,
+  "min_steps": 300,
+  "lr_head": 0.001,
+  "pe_args": {
+   "cls_bias": true
+  }
+ }
+}
