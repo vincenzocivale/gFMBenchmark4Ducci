@@ -1,0 +1,65 @@
+# Workflow
+
+The plan from development to paper (target: main track of a major ML conference). Rules for every run: [param_optim_protocol.md](param_optim_protocol.md).
+
+Central question: **when and why is a fixed bank of k-mer frequencies over windows the right inductive bias before the attention?**
+
+## 0. Rules (done)
+
+- Frozen train/validation split, saved with hashes and checked on every run.
+- 3 seeds (42, 43, 44); validation MCC only; the validation script never loads the test split.
+- Still to fill in when the steps below start:
+  - the search space and number of trials of each method (budget, see below);
+  - a script that compares several validation runs and picks the global configuration of a method;
+  - the independent cohort: no overlap with the 57 datasets nor with NTv3's pretraining data;
+  - a separate command for the final evaluation (test and external cohort), used once.
+
+## 1. Common encoder
+
+A small standard transformer (2–4 layers), the same for every front-end. Fixed **before** any optimization, so that the
+front-end is optimized for the encoder it will be benchmarked with (the best windows for a flat head, which reads
+position from the slot, need not be the best for an attention encoder, which reads it from a PE).
+
+## 2. Optimize the SLKT front-end with that encoder (validation only)
+
+- k, window and overlap of each channel; channel fusion: options (a) joint tokens and (b) parent context
+  ([future_kernel_designs](../future_kernel_designs/README.md)).
+- The flat head stays as a quick check and as the "no attention" baseline.
+- Budget: about 10 configurations.
+
+## 3. Optimize the baselines with the same budget
+
+Same encoder downstream, same number of trials (about 10 each), search spaces of comparable size:
+
+- tokens + PE (sinusoidal, RoPE, ALiBi, …; see [PEs.md](PEs.md));
+- CNN → attention, and CNN → PE → attention (Enformer style);
+- NTv3 + LoRA as an external reference (`legacy/lora`, to be adapted to the frozen split).
+
+**Budget.** A budget is the amount of optimization a method receives before the comparison, and the tuning of our own
+front-end in step 2 counts too. Keep track of how many configurations each method gets (one results folder per
+configuration does it). If our front-end gets far more trials than a baseline, the comparison is unfair; then either
+give the baselines more trials or re-optimize ours within the common budget.
+
+## 4. Experiments that answer the central question
+
+- SLKT front-end vs a learned convolutional stem **at the same compression** (tokens per bp).
+- Learning curves: performance as the amount of training data grows.
+- Channel ablation (w16 only, w256 only, both) per biological category of task, with the expected pattern written
+  down before running (TFBS, methylation, splice sites → fine channel; histone marks, open chromatin → coarse channel;
+  promoters, enhancers → both).
+- If possible, a long-sequence benchmark, for the compute/performance trade-off (about L/8 tokens).
+
+## 5. Final evaluation, once
+
+Test split of the 57 datasets and the independent cohort, with every configuration frozen.
+
+## 6. Writing
+
+Theory (STFT analogy, the window histogram as a sufficient statistic, Deep Sets ρ(Σφ), choice of k vs window) plus
+results and analysis.
+
+## Later (not in this paper)
+
+Self-supervised pretraining of a model with the SLKT front-end. The key comparison is a twin with the same size, data
+and compute but nucleotide tokens (or a CNN stem); NTv3 + LoRA stays as an external reference, reported with parameters
+and compute. The self-supervised objective is open: masked nucleotides, or the k-mer frequencies of masked windows.

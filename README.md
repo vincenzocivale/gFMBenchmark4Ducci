@@ -22,7 +22,7 @@ src/kmerbench/
                        cli.py: python -m kmerbench splits | val | pes
 configs/slkt_flat.yaml front-end + flat head (channels w256/k4/0.3 and w16/k3/0.5 as defaults)
 tests/                 CPU tests, no data download (front-end vs a naive k-mer count, split checks, PEs)
-docs/                  param_optim_protocol.md, PEs.md
+docs/                  workflow.md, param_optim_protocol.md, PEs.md
 legacy/                frozen-probe package gfm_benchmark (FM_probing_protocol.md) and NTv3 + LoRA (legacy/lora), for later
 future_kernel_designs/ sketches for combining the window scales: options (a), (b), (c)
 ```
