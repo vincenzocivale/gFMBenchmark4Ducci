@@ -16,9 +16,20 @@ Central question: **when and why is a fixed bank of k-mer frequencies over windo
 
 ## 1. Common encoder
 
-A small standard transformer (2–4 layers), the same for every front-end. Fixed **before** any optimization, so that the
-front-end is optimized for the encoder it will be benchmarked with (the best windows for a flat head, which reads
-position from the slot, need not be the best for an attention encoder, which reads it from a PE).
+A small standard transformer, the same for every front-end, in optimization and benchmark alike:
+
+- **2 layers**, pre-LayerNorm, 4 heads, de = 128, FFN 4×, CLS token, linear head on the CLS output.
+- Fixed **before** any optimization, so that the front-end is optimized for the encoder it will be benchmarked with
+  (the best windows for a flat head, which reads position from the slot, need not be the best for an attention
+  encoder, which reads it from a PE).
+- Why 2 layers: sequences are short (at most about 210 SLKT tokens at 1.6 kb), many training sets are small, and two
+  layers already let window-to-window interactions reach the CLS (with one layer the bias PEs were inert).
+- Robustness check at the end: rerun the best configuration of each method with 4 layers and check that the ranking
+  holds.
+
+Measured cost on an RTX 3070 Laptop (57 datasets × 3 seeds × about 25 epochs, batch 256, bf16): SLKT about 1.2 h,
+CNN stem pooled ×8 (same compression, L/8 tokens) about 2.5 h, CNN stem pooled ×2 (L/2 tokens) about 4.6 h.
+Peak memory below 1.3 GB for SLKT.
 
 ## 2. Optimize the SLKT front-end with that encoder (validation only)
 
