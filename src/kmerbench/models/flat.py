@@ -28,3 +28,7 @@ class Flat(nn.Module):
 def build(chans, n_classes, a, feats):
     # feats: featurized training set; S_max per channel = most windows of any training sequence
     return Flat(chans, n_classes, a.de, [int(f["nslices"].max()) for f in feats])
+
+
+def tag(a):
+    return ""

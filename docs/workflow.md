@@ -7,12 +7,16 @@ Central question: **when and why is a fixed bank of k-mer frequencies over windo
 ## 0. Rules (done)
 
 - Frozen train/validation split, saved with hashes and checked on every run.
+- Development set: the 57 benchmark datasets + GUE+ virus species (5 kb, official dev split as validation).
 - 3 seeds (42, 43, 44); validation MCC only; the validation script never loads the test split.
+- Batch of 256 rows per optimizer step for every method; `--micro-bs` (gradient accumulation) when memory is short;
+  no BatchNorm in any model.
 - bf16 mixed precision for every method and every run (default of `kmerbench val`).
 - Still to fill in when the steps below start:
   - the search space and number of trials of each method (budget, see below);
   - a script that compares several validation runs and picks the global configuration of a method;
-  - the independent cohort: no overlap with the 57 datasets nor with NTv3's pretraining data;
+  - the external evaluation: GUE+ fungi species (10 kb, 20 classes) is held out already; any further cohort must not
+    overlap the development set, and its labels must not come from NTv3 post-training data (we compare with NTv3 pre);
   - a separate command for the final evaluation (test and external cohort), used once.
 
 ## 1. Common encoder
@@ -30,7 +34,8 @@ A small standard transformer, the same for every front-end, in optimization and 
 
 Measured cost on an RTX 3070 Laptop (57 datasets × 3 seeds × about 25 epochs, batch 256, bf16): SLKT about 1.2 h,
 CNN stem pooled ×8 (same compression, L/8 tokens) about 2.5 h, CNN stem pooled ×2 (L/2 tokens) about 4.6 h.
-Peak memory below 1.3 GB for SLKT.
+Peak memory below 1.3 GB for SLKT. The GUE+ virus task adds about 3 min (SLKT), 5 min (CNN ×8), 12 min (CNN ×2, with
+micro-batches of 64). GUE+ fungi (10 kb) would take about 10 min, 17 min and 1 h.
 
 ## 2. Optimize the SLKT front-end with that encoder (validation only)
 
@@ -63,7 +68,8 @@ give the baselines more trials or re-optimize ours within the common budget.
 
 ## 5. Final evaluation, once
 
-Test split of the 57 datasets and the independent cohort, with every configuration frozen.
+Test split of the development datasets, GUE+ fungi (10 kb, held out) and any further independent cohort, with every
+configuration frozen.
 
 ## 6. Writing
 

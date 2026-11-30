@@ -1,12 +1,13 @@
 {
- "description": "Frozen train/validation split of the official train set (test never used). Validation row indices (0-based rows of train.csv, header excluded) in val_idx.npz, next to this manifest.",
+ "description": "Frozen train/validation split (test never used). Validation row indices (0-based rows of the concatenated source CSVs, headers excluded) in val_idx.npz, next to this manifest. Benchmark datasets: stratified 10% of train.csv. Tasks with an official dev.csv: rows are train.csv then dev.csv, validation = the dev rows (field 'validation').",
  "created": "2026-11-30",
- "method": "sklearn train_test_split, stratified by label",
+ "updated": "2026-11-30",
+ "method": "sklearn train_test_split, stratified by label (benchmark datasets); official dev.csv (EXTRA tasks)",
  "val_fraction": 0.1,
  "seed": 42,
  "npz": "val_idx.npz",
- "npz_sha256": "6365038530a61d5f7145f606bdb70819023badcd9b1ebbd3bcf0224de63a3157",
- "n_datasets": 57,
+ "npz_sha256": "aaec91370bc21f0f7619a707007d234918879055bcb40f45f3012072ff4b4ad8",
+ "n_datasets": 58,
  "datasets": {
   "EMP/Yeast_H3": {
    "n_train": 10475,
@@ -463,6 +464,16 @@
    "n_classes": 9,
    "train_csv_sha256": "61a5561debe70127cecac5a65bd139c4c1d9c5a0d8ac39e362c01c6c1fafbf60",
    "val_idx_sha256": "619859853b38ad14bc399c23c3658a911978d7ad82a9566be3e073f5bd51bdaf"
+  },
+  "GUE_plus/virus_species_40": {
+   "n_train": 4500,
+   "n_fit": 4000,
+   "n_val": 500,
+   "n_classes": 25,
+   "train_csv_sha256": "e97fe8ef701904ab4a94f7c3ed5cd01cb0dc69dbb8e05d7ca967aa4f1eaf7660",
+   "dev_csv_sha256": "9da56ef67f38784920d2da177e871becf8fe2044896f87357a59b4275c5c223d",
+   "val_idx_sha256": "07415e22ccb59bc8e1fdd7a346e70bdcbb630b9e7015247a5205d7860365eaf1",
+   "validation": "official dev.csv"
   }
  }
 }

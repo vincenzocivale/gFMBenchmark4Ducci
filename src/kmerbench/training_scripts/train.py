@@ -1,6 +1,8 @@
-"""Validation runs (docs/param_optim_protocol.md): per dataset and seed one model trained on the fit rows of the frozen
-split, early stopping on validation MCC, best state restored, validation metrics reported. The test split is never loaded.
-Output: results/<run>/<dataset>__s<seed>.json (resumable) and val_summary.csv."""
+"""Benchmark of one front-end on the development set (docs/param_optim_protocol.md): per dataset and seed one model
+(front-end + downstream model from kmerbench.models) trained on the fit rows of the frozen split, early stopping on
+validation MCC, best state restored, validation metrics reported. The test split is never loaded.
+Output in results/<run>/: <dataset>__s<seed>.json (resumable), val_summary.csv (one row per dataset) and val_table.csv
+(MCC overall and by sequence-length band)."""
 import json
 import time
 from pathlib import Path
@@ -11,9 +13,10 @@ import torch
 import torch.nn as nn
 from sklearn.metrics import accuracy_score, f1_score, matthews_corrcoef, roc_auc_score
 
-from ..dataset.data import SPLIT_NPZ, list_datasets, load_split, sha256_file
+from ..dataset.data import N_DEV_DATASETS, SPLIT_NPZ, list_datasets, load_split, sha256_file
 from ..models import registry
 from ..models.slkt import channels, featurize, fit_standardizer, get_batch, to_device_if_fits
+from .report import length_band, mcc_table
 
 
 def metrics(y, prob, n_classes):
@@ -49,6 +52,13 @@ def batches(feats, y, idx, bs, shuffle, gen, dev):
         yield get_batch(feats, torch.as_tensor(j, device=feats[0]["feats"].device), dev), torch.as_tensor(y[j])
 
 
+def micro_bs(a) -> int:
+    # rows per forward pass; gradients are accumulated over a.bs // micro rows, so the optimizer always sees batches of a.bs
+    m = a.micro_bs or a.bs
+    assert a.bs % m == 0, f"--micro-bs {m} must divide --bs {a.bs}"
+    return m
+
+
 def use_bf16(a, dev) -> bool:
     # bf16 mixed precision (autocast): weights, optimizer, softmax/LayerNorm/loss stay fp32; only on CUDA
     return a.bf16 and dev == "cuda"
@@ -62,7 +72,7 @@ def autocast(a, dev):
 def predict(model, feats, y, idx, a, dev):
     model.eval()
     out = []
-    for b, _ in batches(feats, y, idx, a.bs, False, None, dev):
+    for b, _ in batches(feats, y, idx, micro_bs(a), False, None, dev):
         with autocast(a, dev):
             logits = model(b)
         out.append(torch.softmax(logits.float(), -1).cpu())
@@ -71,7 +81,8 @@ def predict(model, feats, y, idx, a, dev):
 
 def default_out(a):
     j = lambda v: "-".join(map(str, dict.fromkeys(v)))          # one value if all channels share it
-    return f"results/val_{a.model}_k{j(a.k)}_w{j(a.wins)}_o{j(a.overlap)}_de{a.de}" + ("" if a.bf16 else "_fp32")
+    return (f"results/val_{a.model}_k{j(a.k)}_w{j(a.wins)}_o{j(a.overlap)}_de{a.de}" + registry()[a.model].tag(a)
+            + ("" if a.bf16 else "_fp32"))
 
 
 def train_one(name, seed, a, chans, data, dev):
@@ -79,24 +90,35 @@ def train_one(name, seed, a, chans, data, dev):
     t0 = time.time()
     torch.manual_seed(seed)
     gen = torch.Generator().manual_seed(seed)
-    model = registry()[a.model](chans, n_classes, a, feats).to(dev)
+    model = registry()[a.model].build(chans, n_classes, a, feats).to(dev)
     model.frontend.set_standardizer(stats)
     opt = torch.optim.AdamW(model.parameters(), lr=a.lr, weight_decay=a.wd)
 
+    mb = micro_bs(a)
+
     def train_epoch():
+        # one optimizer step per batch of a.bs rows, gradients accumulated over micro-batches of mb rows
         model.train()
-        for b, yb in batches(feats, y, fit_idx, a.bs, True, gen, dev):
-            with autocast(a, dev):
-                logits = model(b)
-            loss = nn.functional.cross_entropy(logits.float(), yb.to(dev))
-            opt.zero_grad(); loss.backward(); opt.step()
-        return {"train_loss_last": loss.item()}
+        order = fit_idx[torch.randperm(len(fit_idx), generator=gen).numpy()]
+        for i in range(0, len(order), a.bs):
+            rows = order[i:i + a.bs]
+            opt.zero_grad()
+            total = 0.0
+            for b, yb in batches(feats, y, rows, mb, False, None, dev):
+                with autocast(a, dev):
+                    logits = model(b)
+                loss = nn.functional.cross_entropy(logits.float(), yb.to(dev)) * (len(yb) / len(rows))
+                loss.backward()
+                total += loss.item()
+            opt.step()
+        return {"train_loss_last": total}
 
     best, best_epoch, history = fit(a.epochs, a.patience, train_epoch,
                                     lambda: matthews_corrcoef(y[val_idx], predict(model, feats, y, val_idx, a, dev).argmax(1)),
                                     lambda: {k: v.detach().clone() for k, v in model.state_dict().items()}, model.load_state_dict)
     val = metrics(y[val_idx], predict(model, feats, y, val_idx, a, dev), n_classes)
     return {"dataset": name, "seed": seed, **{f"val_{k}": float(v) for k, v in val.items()},
+            "median_len": float(np.median([len(x) for x in seqs])),
             "best_epoch": best_epoch, "epochs_run": len(history), "n_fit": len(fit_idx), "n_val": len(val_idx),
             "n_classes": n_classes, "n_params": sum(p.numel() for p in model.parameters()),
             "precision": "bf16" if use_bf16(a, dev) else "fp32",
@@ -106,7 +128,7 @@ def train_one(name, seed, a, chans, data, dev):
 
 def run_val(a):
     names = a.datasets or list_datasets(a.data_root)
-    assert a.datasets or len(names) == 57, f"expected the 57 datasets in {a.data_root}, found {len(names)}"
+    assert a.datasets or len(names) == N_DEV_DATASETS, f"expected {N_DEV_DATASETS} datasets, found {len(names)}"
     out = Path(a.out or default_out(a))
     chans = channels(a.k, a.wins, a.overlap)
     if a.dry_run:
@@ -132,11 +154,15 @@ def run_val(a):
                 tmp = files[s].with_suffix(".tmp"); tmp.write_text(json.dumps(r, indent=1)); tmp.replace(files[s])
                 print(f"  seed {s}: val MCC {r['val_MCC']:.3f}, best epoch {r['best_epoch']}, {r['seconds']}s", flush=True)
             del feats, data
-        mcc = [json.loads(f.read_text())["val_MCC"] for f in files.values()]
-        rows.append({"dataset": name, **{f"MCC_s{s}": m for s, m in zip(a.seeds, mcc)},
+        res = [json.loads(f.read_text()) for f in files.values()]
+        mcc = [r["val_MCC"] for r in res]
+        rows.append({"dataset": name, "median_len": res[0]["median_len"], "length_band": length_band(res[0]["median_len"]),
+                     **{f"MCC_s{s}": m for s, m in zip(a.seeds, mcc)},
                      "MCC_mean": np.mean(mcc), "MCC_std": np.std(mcc, ddof=1) if len(mcc) > 1 else 0.0})
         print(f"  val MCC {rows[-1]['MCC_mean']:.3f} ± {rows[-1]['MCC_std']:.3f}", flush=True)
     s = pd.DataFrame(rows)
     s.to_csv(out / "val_summary.csv", index=False)
-    print(f"\n{out}: mean validation MCC over {len(s)} datasets {s.MCC_mean.mean():.4f} "
-          f"(seeds {a.seeds}; mean per-dataset std across seeds {s.MCC_std.mean():.4f})")
+    t = mcc_table(s)
+    t.to_csv(out / "val_table.csv", index=False)
+    print(f"\n{out} (seeds {a.seeds}): validation MCC, mean over datasets; seed_std = mean per-dataset std across seeds")
+    print(t.to_string(index=False, float_format="%.4f"))

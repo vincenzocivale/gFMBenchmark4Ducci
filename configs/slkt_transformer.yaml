@@ -1,0 +1,13 @@
+# SLKT front-end (w256 k4 + w16 k3 as defaults; change k / wins / overlap here or on the command line) + the common
+# downstream encoder of docs/workflow.md: joint tokens of both channels, 2-layer pre-LN transformer, 4 heads, de 128,
+# FFN 4x, RoPE on window centres in bp, CLS. 58 development datasets x 3 seeds.
+model: transformer
+k: [4, 3]
+wins: [256, 16]
+overlap: [0.3, 0.5]
+de: 128
+layers: 2
+heads: 4
+ffn_mult: 4
+pe: rope
+seeds: [42, 43, 44]

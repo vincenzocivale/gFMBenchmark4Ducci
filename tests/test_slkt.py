@@ -75,7 +75,7 @@ def test_flat_model_forward_backward():
     chans = channels([4, 3], [256, 16], [0.3, 0.5])
     feats = featurize(["ACGT" * 100, "GATTACA" * 20], chans, device="cpu")
     a = type("A", (), {"de": 16})()
-    m = registry()["flat"](chans, 3, a, feats)
+    m = registry()["flat"].build(chans, 3, a, feats)
     m.frontend.set_standardizer(fit_standardizer(feats, np.array([0, 1])))
     logits = m(get_batch(feats, torch.tensor([0, 1]), "cpu"))
     assert logits.shape == (2, 3)
@@ -92,22 +92,46 @@ def toy_data(root):
         (d / "test.csv").write_text("sequence,label\nACGT,neg\n")
 
 
+def toy_extra(d, n_train=40, n_dev=10):
+    rng = random.Random(1)
+    d.mkdir(parents=True)
+    for split, n in (("train", n_train), ("dev", n_dev)):
+        rows = [("".join(rng.choice("ACGT") for _ in range(30)), ["x", "y", "z"][i % 3]) for i in range(n)]
+        (d / f"{split}.csv").write_text("sequence,label\n" + "".join(f"{s},{l}\n" for s, l in rows))
+
+
 def test_splits_frozen_and_checked(tmp_path):
     toy_data(tmp_path / "data")
     npz, man = tmp_path / "val_idx.npz", tmp_path / "splits.json"
-    assert make_splits(tmp_path / "data", npz, man) == ["cat/a", "cat/b"]
-    with pytest.raises(FileExistsError):
-        make_splits(tmp_path / "data", npz, man)
-    seqs, y, n_classes, fit, val = load_split("cat/a", tmp_path / "data", npz, man)
+    assert make_splits(tmp_path / "data", npz, man, extra={}) == ["cat/a", "cat/b"]
+    assert make_splits(tmp_path / "data", npz, man, extra={}) == []                    # nothing new: unchanged
+    seqs, y, n_classes, fit, val = load_split("cat/a", tmp_path / "data", npz, man, extra={})
     assert len(val) == 5 and len(fit) == 45 and not set(fit) & set(val) and n_classes == 2
     assert json.loads(man.read_text())["datasets"]["cat/a"]["n_val"] == 5
     f = tmp_path / "data/cat/a/train.csv"
     f.write_text(f.read_text() + "ACGT,neg\n")                                        # data changed after the split
     with pytest.raises(ValueError):
-        load_split("cat/a", tmp_path / "data", npz, man)
+        load_split("cat/a", tmp_path / "data", npz, man, extra={})
+
+
+def test_extra_task_uses_official_dev_and_keeps_frozen_entries(tmp_path):
+    toy_data(tmp_path / "data")
+    npz, man = tmp_path / "val_idx.npz", tmp_path / "splits.json"
+    make_splits(tmp_path / "data", npz, man, extra={})
+    before = json.loads(man.read_text())["datasets"]
+    extra = {"plus/t": str(tmp_path / "plus_t")}
+    toy_extra(tmp_path / "plus_t")
+    assert make_splits(tmp_path / "data", npz, man, extra=extra) == ["plus/t"]       # only the new task is added
+    after = json.loads(man.read_text())["datasets"]
+    assert all(after[k] == v for k, v in before.items())
+    seqs, y, n_classes, fit, val = load_split("plus/t", tmp_path / "data", npz, man, extra=extra)
+    assert len(seqs) == 50 and fit.tolist() == list(range(40)) and val.tolist() == list(range(40, 50)) and n_classes == 3
+    assert after["plus/t"]["validation"] == "official dev.csv" and "dev_csv_sha256" in after["plus/t"]
 
 
 def test_dry_run(capsys):
+    main(["val", "--config", "configs/slkt_transformer.yaml", "--datasets", "iDNA_ABF/5mC", "--dry-run"])
+    assert "output folder: results/val_transformer_k4-3_w256-16_o0.3-0.5_de128_L2_H4_ffn4_rope\n" in capsys.readouterr().out
     main(["val", "--config", "configs/slkt_flat.yaml", "--datasets", "iDNA_ABF/5mC", "--dry-run"])
     out = capsys.readouterr().out
     assert "output folder: results/val_flat_k4-3_w256-16_o0.3-0.5_de128" in out
@@ -116,3 +140,57 @@ def test_dry_run(capsys):
     assert "output folder: results/val_flat_k4-3_w256-16_o0.3-0.5_de128_fp32" in capsys.readouterr().out
     main(["pes"])
     assert "rope" in capsys.readouterr().out
+
+
+def tiny_batch(chans):
+    feats = featurize(["ACGT" * 150, "GATTACA" * 30, "TTGCAAC" * 12], chans, device="cpu")
+    return feats, get_batch(feats, torch.tensor([0, 1, 2]), "cpu")
+
+
+@pytest.mark.parametrize("pe", ["none", "sinusoidal", "rope", "alibi", "t5", "enformer", "cpe", "helix", "fire"])
+def test_transformer_forward_backward_and_padding(pe):
+    from kmerbench.models.transformer import Transformer
+    chans = channels([4, 3], [256, 16], [0.3, 0.5])
+    feats, b = tiny_batch(chans)
+    torch.manual_seed(0)
+    m = Transformer(chans, 3, de=16, layers=2, heads=4, ffn_mult=2, pe=pe).eval()
+    m.frontend.set_standardizer(fit_standardizer(feats, np.array([0, 1, 2])))
+    out = m(b)
+    assert out.shape == (3, 3) and torch.isfinite(out).all()
+    n = int(b["nslices"][1][2])                                                       # shortest sequence, fine channel
+    b["feats"][1][2, n:] = 5.0                                                        # garbage in its padding windows
+    assert torch.allclose(m(b), out, atol=1e-5)
+    m.train(); m(b).sum().backward()
+
+
+def test_transformer_rejects_index_only_pe():
+    from kmerbench.models.transformer import Transformer
+    with pytest.raises(ValueError):
+        Transformer(channels([3], [16], [0.5]), 2, de=16, pe="learned")
+
+
+def test_length_bands_and_table():
+    import pandas as pd
+    from kmerbench.training_scripts.report import length_band, mcc_table
+    assert [length_band(x) for x in (41, 101, 500, 5000)] == ["<60 bp", "60-400 bp", "400-2000 bp", ">=2000 bp"]
+    s = pd.DataFrame({"MCC_mean": [0.2, 0.4, 0.9], "MCC_std": [0.01, 0.03, 0.02],
+                      "length_band": ["<60 bp", "<60 bp", ">=2000 bp"]})
+    t = mcc_table(s).set_index("band")
+    assert t.loc["all", "n_datasets"] == 3 and abs(t.loc["<60 bp", "MCC"] - 0.3) < 1e-9 and t.loc["60-400 bp", "n_datasets"] == 0
+
+
+def test_aggregate_reads_runs(tmp_path):
+    import pandas as pd
+    from kmerbench.training_scripts.aggregate import aggregate
+    for run, mcc in (("val_a", 0.5), ("val_b", 0.7)):
+        d = tmp_path / run
+        d.mkdir()
+        pd.DataFrame({"dataset": ["x/y", "GUE_plus/virus_species_40"], "median_len": [41.0, 5000.0],
+                      "length_band": ["<60 bp", ">=2000 bp"], "MCC_s42": [mcc, mcc], "MCC_mean": [mcc, mcc],
+                      "MCC_std": [0.0, 0.0]}).to_csv(d / "val_summary.csv", index=False)
+        cfg = {"model": "transformer", "k": [4, 3], "wins": [256, 16], "overlap": [0.3, 0.5], "de": 128, "layers": 2,
+               "heads": 4, "ffn_mult": 4, "pe": "rope"}
+        (d / "x__y__s42.json").write_text(json.dumps({"precision": "bf16", "config": cfg}))
+    t = aggregate(tmp_path)
+    assert t.run.tolist() == ["val_b", "val_a"] and not t.complete.any() and t.seeds.tolist() == [1, 1]
+    assert (tmp_path / "aggregate.csv").exists() and "| run |" in (tmp_path / "aggregate.md").read_text()
