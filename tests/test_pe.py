@@ -3,9 +3,7 @@ import itertools
 import pytest
 import torch
 
-from kmerbench.cli import main
-from kmerbench.models.kmer_attention import KmerAttention
-from kmerbench.pe import REGISTRY, build_pe
+from kmerbench.models.pe import REGISTRY, build_pe
 
 DE, DK, T = 32, 16, 12
 BATCH_PES = ["none", "sinusoidal", "learned", "rope", "alibi", "t5", "enformer", "cpe", "helix", "helix_random", "fire"]
@@ -89,80 +87,6 @@ def test_cls_conventions():
         assert b[0].abs().sum() == 0 and b[:, 0].abs().sum() == 0                    # bias: CLS row and column zero
     q = torch.randn(1, T, DK)
     assert torch.allclose(build_pe("rope", DE, DK).rotate(q, q, pos)[0][:, 0], q[:, 0])   # rotary: CLS at position 0
-
-
-@pytest.mark.parametrize("name", ["alibi", "t5", "enformer", "fire"])
-def test_bias_pe_needs_cls_bias_with_cls_pooling(name):
-    # one layer + CLS pooling reads only the CLS row: with zero CLS bias a bias PE is the same model as `none`
-    torch.manual_seed(0)
-    x, mask = torch.rand(2, 7, 16), torch.ones(2, 1, 7, dtype=torch.bool)
-    kw = {"slope": 0.5} if name == "alibi" else {}
-    torch.manual_seed(1); base = KmerAttention(16, DE, DK, use_cls=True, pe="none")
-    torch.manual_seed(1); zero = KmerAttention(16, DE, DK, use_cls=True, pe=name, pe_args=kw)
-    torch.manual_seed(1); on = KmerAttention(16, DE, DK, use_cls=True, pe=name, pe_args={**kw, "cls_bias": True})
-    if name == "t5":
-        for m in (zero, on):
-            torch.nn.init.normal_(m.pe.table.weight)
-    if name == "enformer":
-        for m in (zero, on):
-            torch.nn.init.normal_(m.pe.w)
-    p = (torch.arange(7.) * 16 + 8).expand(2, 7)                                    # bp centres (enformer needs them)
-    assert torch.equal(base(x, mask, p)[:, 0], zero(x, mask, p)[:, 0])
-    assert not torch.allclose(base(x, mask, p)[:, 0], on(x, mask, p)[:, 0], atol=1e-4)
-
-
-def test_pe_does_not_shift_other_inits():
-    torch.manual_seed(5); a = KmerAttention(16, DE, DK, pe="none"); ha = torch.rand(3)
-    torch.manual_seed(5); b = KmerAttention(16, DE, DK, pe="learned"); hb = torch.rand(3)
-    assert torch.equal(ha, hb) and torch.equal(a.Wq.weight, b.Wq.weight)
-
-
-def test_none_is_permutation_equivariant():
-    torch.manual_seed(0)
-    x, mask = torch.rand(2, 7, 16), torch.ones(2, 1, 7, dtype=torch.bool)
-    perm = torch.randperm(7)
-    m = KmerAttention(16, DE, DK, pe="none").eval()
-    assert torch.allclose(m(x, mask)[:, perm], m(x[:, perm], mask), atol=1e-5)
-    c = KmerAttention(16, DE, DK, use_cls=True, pe="none").eval()                    # CLS output invariant to the window order
-    assert torch.allclose(c(x, mask)[:, 0], c(x[:, perm], mask)[:, 0], atol=1e-5)
-    r = KmerAttention(16, DE, DK, use_cls=True, pe="rope").eval()                    # a PE breaks it
-    assert not torch.allclose(r(x, mask)[:, 0], r(x[:, perm], mask)[:, 0], atol=1e-5)
-
-
-@pytest.mark.parametrize("name", BATCH_PES)
-@pytest.mark.parametrize("unit", ["index", "bp"])
-def test_layer_forward_with_padding(name, unit):
-    if unit == "index" and name in BP_ONLY:
-        with pytest.raises(ValueError):
-            KmerAttention(16, DE, DK, use_cls=True, pe=name)(torch.rand(1, 5, 16), torch.ones(1, 1, 5, dtype=torch.bool))
-        return
-    x = torch.rand(2, 5, 16)
-    mask = torch.tensor([[[1, 1, 1, 1, 1]], [[1, 1, 1, 0, 0]]], dtype=torch.bool)
-    pos = torch.tensor([[8., 24, 40, 56, 72], [8., 24, 40, 0, 0]]) if unit == "bp" else None
-    m = KmerAttention(16, DE, DK, use_cls=True, pe=name, pe_args={"slope": 0.1} if name == "alibi" else None)
-    if unit == "bp" and not m.pe.supports_bp:
-        with pytest.raises(ValueError):
-            m(x, mask, pos)
-        return
-    out = m(x, mask, pos)
-    assert out.shape == (2, 6, DE) and torch.isfinite(out).all()
-    out[:, 0].sum().backward()
-    # padding windows do not influence the CLS output
-    x2 = x.clone(); x2[1, 3:] = 9.0
-    assert torch.allclose(m(x2, mask, pos)[1, 0], m(x, mask, pos)[1, 0], atol=1e-5)
-
-
-def test_dry_run(capsys):
-    main(["run", "--config", "configs/reference.yaml", "--pe", "alibi", "--pe-arg", "slope=0.5", "--datasets", "iDNA_ABF/5mC", "--dry-run"])
-    out = capsys.readouterr().out
-    assert "output folder: results/supervised_k4-3_w256-16_o0.3-0.5_cls_alibi-slope-0.5_standard_embmlp_noN_concat" in out
-    assert '"slope": 0.5' in out and "iDNA_ABF/5mC" in out and "(256 k-mers)" in out
-    main(["run", "--config", "configs/reference.yaml", "--datasets", "iDNA_ABF/5mC", "--dry-run"])
-    assert "supervised_k4-3_w256-16_o0.3-0.5_cls_rope_standard_embmlp_noN_concat\n" in capsys.readouterr().out
-    main(["run", "--config", "configs/flat.yaml", "--datasets", "x", "--dry-run"])
-    assert "_noN_concat_flat\n" in capsys.readouterr().out
-    main(["pes"])
-    assert "t5" in capsys.readouterr().out
 
 
 def test_enformer_basis_grad_matches_autograd():

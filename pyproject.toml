@@ -5,15 +5,15 @@ build-backend = "hatchling.build"
 [project]
 name = "kmerbench"
 version = "0.2.0"
-description = "Positional encodings for DNA benchmarked inside k-mer attention on the 57 datasets of the k-mer DNA paper"
+description = "SLKT front-end (windowed k-mer frequencies) for DNA sequence models, developed on the 57 datasets of the DNA foundation-model benchmark"
 requires-python = ">=3.11"
-dependencies = ["numpy", "pandas", "scipy", "scikit-learn", "PyYAML", "torch>=2.2", "transformers>=4.28"]
+dependencies = ["numpy", "pandas", "scipy", "scikit-learn", "PyYAML", "torch>=2.2"]
 
 [project.optional-dependencies]
 test = ["pytest>=8"]
 
 [project.scripts]
-kmerbench = "kmerbench.cli:main"
+kmerbench = "kmerbench.training_scripts.cli:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/kmerbench"]

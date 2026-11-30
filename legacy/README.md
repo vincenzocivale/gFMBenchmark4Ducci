@@ -76,7 +76,7 @@ usare `gfm-bench embed CONFIG.yaml`, che salva soltanto le rappresentazioni.
 
 OpenGenome2 è stato usato nel pretraining di Evo2 e NTv3: risultati su sue sequenze
 non dimostrano generalizzazione fuori dal pretraining. Vedere il
-[protocollo](docs/protocol.md) per holdout e contaminazioni.
+[protocollo](docs/FM_probing_protocol.md) per holdout e contaminazioni.
 
 ## Modelli ed estensibilità
 
