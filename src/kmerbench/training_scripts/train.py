@@ -15,6 +15,7 @@ from sklearn.metrics import accuracy_score, f1_score, matthews_corrcoef, roc_auc
 
 from ..dataset.data import N_DEV_DATASETS, SPLIT_NPZ, list_datasets, load_split, sha256_file
 from ..models import registry
+from ..models import cnn
 from ..models.slkt import channels, featurize, fit_standardizer, get_batch, to_device_if_fits
 from .report import length_band, mcc_table
 
@@ -26,8 +27,10 @@ def metrics(y, prob, n_classes):
             "Accuracy": accuracy_score(y, pred)}
 
 
-def fit(epochs, patience, train_epoch, val_mcc, get_state, set_state):
-    # Early stopping on validation MCC (strict improvement), best state restored. → best MCC, best epoch, history
+def fit(epochs, patience, train_epoch, val_mcc, get_state, set_state, min_epochs=0):
+    # Early stopping on validation MCC (strict improvement), never before min_epochs epochs (a model can sit on an
+    # initial plateau, e.g. loss ln 2 and MCC 0, for ~20 epochs before it starts learning); best state restored.
+    # → best MCC, best epoch, history
     best, best_epoch, best_state, bad, history = -2.0, -1, None, 0, []
     for epoch in range(epochs):
         extra = train_epoch()
@@ -38,18 +41,32 @@ def fit(epochs, patience, train_epoch, val_mcc, get_state, set_state):
             best_state = get_state()
         else:
             bad += 1
-            if bad >= patience:
+            if bad >= patience and epoch + 1 >= min_epochs:
                 break
     set_state(best_state)
     return best, best_epoch, history
 
 
 def batches(feats, y, idx, bs, shuffle, gen, dev):
+    # feats: SLKT features (list of channel dicts) or one-hot data (dict, models with INPUT = "onehot")
     if shuffle:
         idx = idx[torch.randperm(len(idx), generator=gen).numpy()]
+    onehot = isinstance(feats, dict)
+    where = feats["ids"].device if onehot else feats[0]["feats"].device
     for i in range(0, len(idx), bs):
-        j = idx[i:i + bs]
-        yield get_batch(feats, torch.as_tensor(j, device=feats[0]["feats"].device), dev), torch.as_tensor(y[j])
+        j = torch.as_tensor(idx[i:i + bs], device=where)
+        yield (cnn.get_batch(feats, j, dev) if onehot else get_batch(feats, j, dev)), torch.as_tensor(y[idx[i:i + bs]])
+
+
+def prepare(mod, seqs, chans, fit_idx, dev):
+    # model input for a whole dataset: SLKT features + standardizer stats (training rows only), or one-hot ids
+    if mod.INPUT == "slkt":
+        feats = to_device_if_fits(featurize(seqs, chans, dev), dev)
+        return feats, fit_standardizer(feats, fit_idx)
+    data = cnn.encode(seqs)
+    if data["ids"].numel() <= 1.5e9:                                                   # int8: bytes = elements
+        data = {k: v.to(dev) for k, v in data.items()}
+    return data, None
 
 
 def micro_bs(a) -> int:
@@ -81,8 +98,8 @@ def predict(model, feats, y, idx, a, dev):
 
 def default_out(a):
     j = lambda v: "-".join(map(str, dict.fromkeys(v)))          # one value if all channels share it
-    return (f"results/val_{a.model}_k{j(a.k)}_w{j(a.wins)}_o{j(a.overlap)}_de{a.de}" + registry()[a.model].tag(a)
-            + ("" if a.bf16 else "_fp32"))
+    front = f"_k{j(a.k)}_w{j(a.wins)}_o{j(a.overlap)}" if registry()[a.model].INPUT == "slkt" else ""
+    return f"results/val_{a.model}{front}_de{a.de}" + registry()[a.model].tag(a) + ("" if a.bf16 else "_fp32")
 
 
 def train_one(name, seed, a, chans, data, dev):
@@ -91,7 +108,8 @@ def train_one(name, seed, a, chans, data, dev):
     torch.manual_seed(seed)
     gen = torch.Generator().manual_seed(seed)
     model = registry()[a.model].build(chans, n_classes, a, feats).to(dev)
-    model.frontend.set_standardizer(stats)
+    if stats is not None:
+        model.frontend.set_standardizer(stats)
     opt = torch.optim.AdamW(model.parameters(), lr=a.lr, weight_decay=a.wd)
 
     mb = micro_bs(a)
@@ -115,7 +133,8 @@ def train_one(name, seed, a, chans, data, dev):
 
     best, best_epoch, history = fit(a.epochs, a.patience, train_epoch,
                                     lambda: matthews_corrcoef(y[val_idx], predict(model, feats, y, val_idx, a, dev).argmax(1)),
-                                    lambda: {k: v.detach().clone() for k, v in model.state_dict().items()}, model.load_state_dict)
+                                    lambda: {k: v.detach().clone() for k, v in model.state_dict().items()}, model.load_state_dict,
+                                    a.min_epochs)
     val = metrics(y[val_idx], predict(model, feats, y, val_idx, a, dev), n_classes)
     return {"dataset": name, "seed": seed, **{f"val_{k}": float(v) for k, v in val.items()},
             "median_len": float(np.median([len(x) for x in seqs])),
@@ -134,7 +153,8 @@ def run_val(a):
     if a.dry_run:
         print(json.dumps(vars(a), indent=1, default=str))
         print(f"datasets ({len(names)}):", names if len(names) < 10 else f"{names[:3]} ...")
-        print("channels:", ", ".join(f"k{c.k} w{c.win} o{c.overlap} step {c.step} ({c.nkmers} k-mers)" for c in chans))
+        if registry()[a.model].INPUT == "slkt":
+            print("channels:", ", ".join(f"k{c.k} w{c.win} o{c.overlap} step {c.step} ({c.nkmers} k-mers)" for c in chans))
         print("output folder:", out)
         return
     dev = "cuda" if torch.cuda.is_available() else "cpu"
@@ -146,8 +166,7 @@ def run_val(a):
         print(f"[{step}/{len(names)}] {name}", flush=True)
         if todo:
             seqs, y, n_classes, fit_idx, val_idx = load_split(name, a.data_root)
-            feats = to_device_if_fits(featurize(seqs, chans, dev), dev)
-            stats = fit_standardizer(feats, fit_idx)                                 # training rows only
+            feats, stats = prepare(registry()[a.model], seqs, chans, fit_idx, dev)
             data = (seqs, y, n_classes, fit_idx, val_idx, feats, stats)
             for s in todo:
                 r = train_one(name, s, a, chans, data, dev)

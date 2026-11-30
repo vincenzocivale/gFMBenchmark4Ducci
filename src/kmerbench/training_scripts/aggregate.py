@@ -19,8 +19,10 @@ def run_row(folder: Path) -> dict:
     t = mcc_table(s).set_index("band")
     j = lambda v: "-".join(map(str, v))
     row = {"run": folder.name, "model": c["model"],
-           "front_end": f"k{j(c['k'])} w{j(c['wins'])} o{j(c['overlap'])} de{c['de']}",
-           "encoder": (f"L{c['layers']} H{c['heads']} ffn{c['ffn_mult']} {c['pe']}" if c["model"] == "transformer" else ""),
+           "front_end": (f"one-hot conv{c['conv_kernel']} pool x{2 ** c['pool_stages']} de{c['de']}" if c["model"] == "cnn"
+                         else f"k{j(c['k'])} w{j(c['wins'])} o{j(c['overlap'])} de{c['de']}"),
+           "encoder": (f"L{c['layers']} H{c['heads']} ffn{c['ffn_mult']} {c['pe']}" if c["model"] in ("transformer", "cnn")
+                       else ""),
            "precision": first.get("precision", ""), "n_datasets": len(s), "complete": len(s) == N_DEV_DATASETS,
            "seeds": len([col for col in s.columns if re.fullmatch(r"MCC_s\d+", col)]),
            "MCC_all": t.loc["all", "MCC"], **{f"MCC {b}": t.loc[b, "MCC"] for b, _, _ in BANDS},

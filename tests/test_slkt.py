@@ -194,3 +194,36 @@ def test_aggregate_reads_runs(tmp_path):
     t = aggregate(tmp_path)
     assert t.run.tolist() == ["val_b", "val_a"] and not t.complete.any() and t.seeds.tolist() == [1, 1]
     assert (tmp_path / "aggregate.csv").exists() and "| run |" in (tmp_path / "aggregate.md").read_text()
+
+
+@pytest.mark.parametrize("pe", ["rope", "none", "alibi"])
+def test_cnn_forward_and_padding_invariance(pe):
+    from kmerbench.models import cnn
+    torch.manual_seed(0)
+    m = cnn.CNN(3, de=16, conv_kernel=7, pool_stages=3, layers=2, heads=4, ffn_mult=2, pe=pe).eval()
+    seqs = ["ACGTNACGTTGCA" * 3, "GATTACA" * 40]
+    data = cnn.encode(seqs)
+    both = m(cnn.get_batch(data, torch.tensor([0, 1]), "cpu"))
+    alone = m(cnn.get_batch(cnn.encode(seqs[:1]), torch.tensor([0]), "cpu"))
+    assert both.shape == (2, 3) and torch.allclose(both[0], alone[0], atol=1e-5)    # batch padding does not matter
+    x, pos, valid = m.tokens(cnn.get_batch(data, torch.tensor([0, 1]), "cpu"))
+    assert x.shape[1] == -(-280 // 8) and valid[0].sum() == -(-39 // 8) and pos[0, 0] == 4.0
+    m.train(); m(cnn.get_batch(data, torch.tensor([0, 1]), "cpu")).sum().backward()
+
+
+def test_cnn_dry_run_and_queue_configs(capsys):
+    main(["val", "--config", "configs/window_search/8_cnn_rope.yaml", "--datasets", "x", "--dry-run"])
+    assert "output folder: results/val_cnn_de128_conv15_pool8_L2_H4_ffn4_rope\n" in capsys.readouterr().out
+    main(["val", "--config", "configs/window_search/7_w16-64-256.yaml", "--datasets", "x", "--dry-run"])
+    out = capsys.readouterr().out
+    assert "results/val_transformer_k3-4_w16-64-256_o0.5-0.3_de128_L2_H4_ffn4_rope" in out and "k3 w64 o0.5 step 32" in out
+
+
+def test_fit_waits_min_epochs_on_a_plateau():
+    from kmerbench.training_scripts.train import fit
+    curve = iter([0.0] * 20 + [0.5, 0.6] + [0.6] * 50)                                  # plateau, then learning
+    best, best_epoch, hist = fit(100, 10, lambda: {}, lambda: next(curve), lambda: None, lambda s: None, min_epochs=30)
+    assert best == 0.6 and best_epoch == 21 and len(hist) == 32                       # patience counts after the plateau
+    curve = iter([0.0] * 100)
+    best, best_epoch, hist = fit(100, 10, lambda: {}, lambda: next(curve), lambda: None, lambda s: None)
+    assert len(hist) == 11                                                            # without it: stops on the plateau

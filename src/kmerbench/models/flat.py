@@ -6,6 +6,8 @@ import torch.nn as nn
 
 from .slkt import SLKTFrontend
 
+INPUT = "slkt"
+
 
 class Flat(nn.Module):
     def __init__(self, chans, n_classes, de, s_max: list[int]):

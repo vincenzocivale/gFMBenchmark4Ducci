@@ -1,5 +1,6 @@
 """python -m kmerbench val --config configs/slkt_transformer.yaml [--k ..] [--wins ..] [--overlap ..] [--datasets A B]
                           [--seeds 42 43 44] [--out DIR] [--dry-run]    benchmark one front-end on the development set
+   python -m kmerbench queue configs/window_search/*.yaml [-- val options]  several runs in a row, then aggregate
    python -m kmerbench aggregate [--results results]                    one table over all runs in results/
    python -m kmerbench splits [--overwrite]                             add missing datasets to the frozen split
    python -m kmerbench pes                                              list the registered positional encodings
@@ -20,6 +21,9 @@ def build_parser():
     s = sub.add_parser("splits", help="add missing datasets to dataset/val_idx.npz and dataset/splits.json")
     s.add_argument("--data-root", default=DATA_ROOT)
     s.add_argument("--overwrite", action="store_true", help="rebuild the whole split (default: only add missing datasets)")
+    q = sub.add_parser("queue", help="run several configs one after the other (a failure is logged and skipped), then aggregate")
+    q.add_argument("configs", nargs="+", help="YAML files, run in this order")
+    q.add_argument("--results", default="results")
     g = sub.add_parser("aggregate", help="read every run folder in results/ and write results/aggregate.{csv,md}")
     g.add_argument("--results", default="results")
     r = sub.add_parser("val", help="benchmark a front-end on the development set (validation only, test never used)")
@@ -41,9 +45,13 @@ def build_parser():
     g.add_argument("--ffn-mult", type=int, default=4, help="feed-forward hidden size = ffn_mult * de")
     g.add_argument("--pe", default="rope", help="positional encoding on window centres in bp, see `python -m kmerbench pes`")
     g.add_argument("--pe-arg", action="append", default=[], metavar="KEY=VALUE", help="PE constructor argument")
+    g = r.add_argument_group("cnn (convolutional stem on one-hot, model cnn)")
+    g.add_argument("--conv-kernel", type=int, default=15, help="width of the first convolution")
+    g.add_argument("--pool-stages", type=int, default=3, help="conv + maxpool x2 stages: tokens every 2^stages bp")
     g = r.add_argument_group("training")
     g.add_argument("--epochs", type=int, default=100)
     g.add_argument("--patience", type=int, default=10)
+    g.add_argument("--min-epochs", type=int, default=30, help="no early stopping before this many epochs (initial plateaus)")
     g.add_argument("--bs", type=int, default=256, help="rows per optimizer step (effective batch)")
     g.add_argument("--micro-bs", type=int, help="rows per forward pass, gradients accumulated up to --bs (default: --bs); memory only, same training")
     g.add_argument("--lr", type=float, default=1e-3)
@@ -71,8 +79,34 @@ def parse(argv):
     return a
 
 
+def run_queue(configs, results, extra=()):
+    import time
+    import traceback
+    from .aggregate import aggregate
+    from .train import run_val
+    done = []
+    for i, cfg in enumerate(configs, 1):
+        t0 = time.time()
+        print(f"\n===== [{i}/{len(configs)}] {cfg} =====", flush=True)
+        try:
+            a = parse(["val", "--config", cfg, *extra])
+            delattr(a, "cmd")
+            run_val(a)
+            done.append((cfg, "ok", time.time() - t0))
+        except Exception:
+            traceback.print_exc()
+            done.append((cfg, "FAILED", time.time() - t0))
+    print("\n===== queue summary =====")
+    for cfg, status, sec in done:
+        print(f"{status:6s} {sec / 3600:5.2f} h  {cfg}")
+    aggregate(results)
+
+
 def main(argv=None):
-    a = parse(sys.argv[1:] if argv is None else argv)
+    argv = sys.argv[1:] if argv is None else list(argv)
+    extra = argv[argv.index("--") + 1:] if "--" in argv else []          # queue: options passed on to every val run
+    argv = argv[:argv.index("--")] if "--" in argv else argv
+    a = parse(argv)
     cmd = a.cmd
     delattr(a, "cmd")
     if cmd == "pes":
@@ -82,6 +116,8 @@ def main(argv=None):
     elif cmd == "splits":
         from ..dataset.data import make_splits
         make_splits(a.data_root, overwrite=a.overwrite)
+    elif cmd == "queue":
+        run_queue(a.configs, a.results, extra)
     elif cmd == "aggregate":
         from .aggregate import aggregate
         aggregate(a.results)

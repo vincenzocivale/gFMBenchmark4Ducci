@@ -15,8 +15,10 @@ src/kmerbench/
                        val_idx.npz + splits.json: the frozen validation split and its manifest (hashes)
   models/              slkt.py: the front-end (encoding, window k-mer frequencies batched on the GPU, window centres in bp,
                          StandardScaler on training windows, SLKTFrontend = embedding MLP per channel)
-                       transformer.py: front-end → joint tokens of all channels (scale embedding, positions in bp)
-                         → pre-LN transformer (default 2 layers, 4 heads, FFN 4×, RoPE) → CLS → linear head
+                       transformer.py: front-end → tokens of all channels concatenated along the sequence (positions
+                         in bp) → encoder (default 2 layers, 4 heads, FFN 4×, RoPE)
+                       encoder.py: the common encoder (CLS, pre-LN transformer, PE on positions in bp), shared by all
+                       cnn.py: one-hot → conv 15 → 3 × (conv 5, LayerNorm, GELU, maxpool 2) → tokens every 8 bp → encoder
                        flat.py: front-end + windows flattened + Linear per channel, concatenated ("no attention" control)
                        pe/: positional-encoding registry for encoders after the front-end (docs/PEs.md)
                        __init__.py: model registry
@@ -26,6 +28,7 @@ src/kmerbench/
                        report.py: length bands (<60, 60-400, 400-2000, >=2000 bp) and the MCC table
                        cli.py: python -m kmerbench val | aggregate | splits | pes
 configs/               slkt_transformer.yaml (front-end + common encoder), slkt_flat.yaml (no-attention control)
+                       window_search/: phase 1 (7 window sets 16/64/256 + CNN ×8 + RoPE baseline)
 tests/                 CPU tests, no data download (front-end vs a naive k-mer count, split checks, PEs)
 docs/                  workflow.md, param_optim_protocol.md, PEs.md
 legacy/                frozen-probe package gfm_benchmark (FM_probing_protocol.md) and NTv3 + LoRA (legacy/lora), for later
@@ -52,6 +55,7 @@ python -m kmerbench val --config configs/slkt_transformer.yaml                  
 python -m kmerbench val --config configs/slkt_transformer.yaml --k 4 3 --wins 128 16 --overlap 0.3 0.5   # another front-end
 python -m kmerbench val --config configs/slkt_transformer.yaml --micro-bs 64          # same training, less memory
 python -m kmerbench val --config configs/slkt_flat.yaml                               # no-attention control
+python -m kmerbench queue configs/window_search/*.yaml                               # window search + CNN, in a row
 python -m kmerbench aggregate                                                         # results/aggregate.{csv,md}
 python -m kmerbench pes                                                               # list the PEs
 ```

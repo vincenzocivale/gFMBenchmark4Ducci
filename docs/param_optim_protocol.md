@@ -69,6 +69,15 @@ evaluation alike, so precision is not a variable of the comparison. Weights and 
 LayerNorm and the loss run in fp32; k-mer counting, the StandardScaler and the metrics are outside autocast.
 `--no-bf16` gives fp32 (output folder suffix `_fp32`). Each result JSON records the precision used.
 
+## Training and early stopping
+
+- AdamW, lr 1e-3, weight decay 0.01, at most 100 epochs, for every method.
+- Early stopping on validation MCC with patience 10, but **never before 30 epochs** (`--min-epochs 30`). Transformers
+  can sit on an initial plateau (loss ln 2, validation MCC 0) for about 20 epochs before they start learning: with
+  patience 10 alone the CNN + RoPE baseline stopped at epoch 10 with MCC 0 on `iDNA_ABF/5mC`, and reached 0.905 when
+  allowed to continue. The rule applies to every method.
+- The best epoch (highest validation MCC) is restored.
+
 ## Batch size
 
 - **256 rows per optimizer step** for every method and every dataset.
@@ -90,6 +99,7 @@ noise is declared, not corrected. Smallest (validation rows): `iDHS-EL/DNase_I` 
 export PYTHONNOUSERSITE=1 PYTHONPATH=src
 python -m kmerbench val --config configs/slkt_transformer.yaml --dry-run   # resolved config and output folder
 python -m kmerbench val --config configs/slkt_transformer.yaml             # 58 datasets × 3 seeds
+python -m kmerbench queue configs/window_search/*.yaml                    # several runs in a row, then aggregate
 python -m kmerbench aggregate                                              # one table over all runs
 ```
 
