@@ -4,6 +4,7 @@ validation MCC, best state restored, validation metrics reported. The test split
 Output in results/<run>/: <dataset>__s<seed>.json (resumable), val_summary.csv (one row per dataset) and val_table.csv
 (MCC overall and by sequence-length band)."""
 import json
+import math
 import time
 from pathlib import Path
 
@@ -45,6 +46,14 @@ def fit(epochs, patience, train_epoch, val_mcc, get_state, set_state, min_epochs
                 break
     set_state(best_state)
     return best, best_epoch, history
+
+
+def epoch_budget(n_fit, a):
+    # Minimum training counted in optimizer steps as well as epochs: a small dataset (e.g. 639 rows = 3 steps per
+    # epoch) would otherwise get ~100 steps in 30 epochs, too few to leave the initial plateau. → (min, max) epochs
+    steps_per_epoch = math.ceil(n_fit / a.bs)
+    min_ep = max(a.min_epochs, math.ceil(a.min_steps / steps_per_epoch))
+    return min_ep, max(a.epochs, min_ep + a.patience)
 
 
 def batches(feats, y, idx, bs, shuffle, gen, dev):
@@ -131,14 +140,15 @@ def train_one(name, seed, a, chans, data, dev):
             opt.step()
         return {"train_loss_last": total}
 
-    best, best_epoch, history = fit(a.epochs, a.patience, train_epoch,
+    min_ep, max_ep = epoch_budget(len(fit_idx), a)
+    best, best_epoch, history = fit(max_ep, a.patience, train_epoch,
                                     lambda: matthews_corrcoef(y[val_idx], predict(model, feats, y, val_idx, a, dev).argmax(1)),
                                     lambda: {k: v.detach().clone() for k, v in model.state_dict().items()}, model.load_state_dict,
-                                    a.min_epochs)
+                                    min_ep)
     val = metrics(y[val_idx], predict(model, feats, y, val_idx, a, dev), n_classes)
     return {"dataset": name, "seed": seed, **{f"val_{k}": float(v) for k, v in val.items()},
             "median_len": float(np.median([len(x) for x in seqs])),
-            "best_epoch": best_epoch, "epochs_run": len(history), "n_fit": len(fit_idx), "n_val": len(val_idx),
+            "best_epoch": best_epoch, "epochs_run": len(history), "min_epochs_eff": min_ep, "max_epochs_eff": max_ep, "n_fit": len(fit_idx), "n_val": len(val_idx),
             "n_classes": n_classes, "n_params": sum(p.numel() for p in model.parameters()),
             "precision": "bf16" if use_bf16(a, dev) else "fp32",
             "seconds": round(time.time() - t0, 1), "split_npz_sha256": sha256_file(SPLIT_NPZ),

@@ -1,0 +1,210 @@
+{
+ "dataset": "tf/Human_TFBS_1",
+ "seed": 42,
+ "val_MCC": 0.5585266117608112,
+ "val_AUROC": 0.8582961892058337,
+ "val_F1": 0.778870768316859,
+ "val_Accuracy": 0.7789779808890736,
+ "median_len": 101.0,
+ "best_epoch": 14,
+ "epochs_run": 30,
+ "n_fit": 21657,
+ "n_val": 2407,
+ "n_classes": 2,
+ "n_params": 651906,
+ "precision": "bf16",
+ "seconds": 37.0,
+ "split_npz_sha256": "aaec91370bc21f0f7619a707007d234918879055bcb40f45f3012072ff4b4ad8",
+ "history": [
+  {
+   "epoch": 0,
+   "train_loss_last": 0.6947373300790787,
+   "val_MCC": 0.0
+  },
+  {
+   "epoch": 1,
+   "train_loss_last": 0.6929422989487648,
+   "val_MCC": 0.0
+  },
+  {
+   "epoch": 2,
+   "train_loss_last": 0.6936842054128647,
+   "val_MCC": 0.0
+  },
+  {
+   "epoch": 3,
+   "train_loss_last": 0.7110616937279701,
+   "val_MCC": 0.0
+  },
+  {
+   "epoch": 4,
+   "train_loss_last": 0.6981398984789848,
+   "val_MCC": 0.0
+  },
+  {
+   "epoch": 5,
+   "train_loss_last": 0.6912752836942673,
+   "val_MCC": 0.0
+  },
+  {
+   "epoch": 6,
+   "train_loss_last": 0.6934623047709465,
+   "val_MCC": 0.0
+  },
+  {
+   "epoch": 7,
+   "train_loss_last": 0.6925042271614075,
+   "val_MCC": 0.2640802286925635
+  },
+  {
+   "epoch": 8,
+   "train_loss_last": 0.6904448643326759,
+   "val_MCC": 0.0
+  },
+  {
+   "epoch": 9,
+   "train_loss_last": 0.5630315691232681,
+   "val_MCC": 0.4423450218656983
+  },
+  {
+   "epoch": 10,
+   "train_loss_last": 0.5410460084676743,
+   "val_MCC": 0.5323360152960193
+  },
+  {
+   "epoch": 11,
+   "train_loss_last": 0.5135616883635521,
+   "val_MCC": 0.5175355073711961
+  },
+  {
+   "epoch": 12,
+   "train_loss_last": 0.5437158793210983,
+   "val_MCC": 0.5494911003700018
+  },
+  {
+   "epoch": 13,
+   "train_loss_last": 0.408526711165905,
+   "val_MCC": 0.5418450043496403
+  },
+  {
+   "epoch": 14,
+   "train_loss_last": 0.4750414937734604,
+   "val_MCC": 0.5585266117608112
+  },
+  {
+   "epoch": 15,
+   "train_loss_last": 0.44505906850099564,
+   "val_MCC": 0.5309520480961085
+  },
+  {
+   "epoch": 16,
+   "train_loss_last": 0.4610682316124439,
+   "val_MCC": 0.5555792022594416
+  },
+  {
+   "epoch": 17,
+   "train_loss_last": 0.469412237405777,
+   "val_MCC": 0.5393597992301721
+  },
+  {
+   "epoch": 18,
+   "train_loss_last": 0.3985349088907242,
+   "val_MCC": 0.5470175743683823
+  },
+  {
+   "epoch": 19,
+   "train_loss_last": 0.3778374716639519,
+   "val_MCC": 0.545501151163588
+  },
+  {
+   "epoch": 20,
+   "train_loss_last": 0.464697927236557,
+   "val_MCC": 0.5524580972823276
+  },
+  {
+   "epoch": 21,
+   "train_loss_last": 0.40722906589508057,
+   "val_MCC": 0.5408252523163508
+  },
+  {
+   "epoch": 22,
+   "train_loss_last": 0.342958427965641,
+   "val_MCC": 0.5264789468878341
+  },
+  {
+   "epoch": 23,
+   "train_loss_last": 0.23586228489875793,
+   "val_MCC": 0.5224559959786442
+  },
+  {
+   "epoch": 24,
+   "train_loss_last": 0.18394210375845432,
+   "val_MCC": 0.49844810045532506
+  },
+  {
+   "epoch": 25,
+   "train_loss_last": 0.21973159722983837,
+   "val_MCC": 0.49689321845715084
+  },
+  {
+   "epoch": 26,
+   "train_loss_last": 0.20691540837287903,
+   "val_MCC": 0.49479900982447556
+  },
+  {
+   "epoch": 27,
+   "train_loss_last": 0.2336621079593897,
+   "val_MCC": 0.4728959126557183
+  },
+  {
+   "epoch": 28,
+   "train_loss_last": 0.1702144369482994,
+   "val_MCC": 0.4629261967491965
+  },
+  {
+   "epoch": 29,
+   "train_loss_last": 0.15864798240363598,
+   "val_MCC": 0.4260326589428806
+  }
+ ],
+ "config": {
+  "config": "configs/window_search/8_cnn_rope.yaml",
+  "model": "cnn",
+  "data_root": "data/dna_foundation_benchmark",
+  "out": null,
+  "datasets": null,
+  "seeds": [
+   42,
+   43,
+   44
+  ],
+  "k": [
+   4,
+   3
+  ],
+  "wins": [
+   256,
+   16
+  ],
+  "overlap": [
+   0.3,
+   0.5
+  ],
+  "de": 128,
+  "layers": 2,
+  "heads": 4,
+  "ffn_mult": 4,
+  "pe": "rope",
+  "conv_kernel": 15,
+  "pool_stages": 3,
+  "epochs": 100,
+  "patience": 10,
+  "min_epochs": 30,
+  "bs": 256,
+  "micro_bs": 128,
+  "lr": 0.001,
+  "wd": 0.01,
+  "bf16": true,
+  "pe_args": {}
+ }
+}

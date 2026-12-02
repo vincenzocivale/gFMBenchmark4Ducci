@@ -53,6 +53,21 @@ def test_window_centres():
     assert c[1].tolist() == [8.0, 14.0, 0.0, 0.0, 0.0]
 
 
+def test_global_channel_counts_whole_sequence():
+    # win 0: one window per sequence, frequencies over all its k-mers, centre at L/2
+    random.seed(1)
+    seqs = ["".join(random.choice("ACGT") for _ in range(L)) for L in (3, 41, 600, 5000)]
+    ch = Channel(3, 0, 0.0)
+    (f,) = featurize(seqs, [ch], device="cpu")
+    assert f["feats"].shape[1] == 1 and f["nslices"].tolist() == [1, 1, 1, 1]
+    assert f["centre"][:, 0].tolist() == [len(s) / 2 for s in seqs]
+    kmers = ["".join(p) for p in itertools.product(ALPHABET, repeat=3)]
+    for i, s in enumerate(seqs):
+        c = [s[p:p + 3] for p in range(len(s) - 2)]
+        ref = torch.tensor([c.count(km) / len(c) for km in kmers])
+        assert torch.allclose(f["feats"][i, 0].float(), ref, atol=1e-3)
+
+
 def test_encode_drops_non_acgt():
     assert encode(["AcGtN-T"])[0].tolist() == [ALPHABET.index(c) for c in "ACGTT"]
 
@@ -211,9 +226,43 @@ def test_cnn_forward_and_padding_invariance(pe):
     m.train(); m(cnn.get_batch(data, torch.tensor([0, 1]), "cpu")).sum().backward()
 
 
+@pytest.mark.parametrize("block,width,stage_blocks,stages", [("simple", 24, 2, 3), ("ntv3", None, 1, 3),
+                                                                ("ntv3", 32, 2, 5), ("ntv3", None, 1, 7)])
+def test_cnn_blocks_padding_invariance(block, width, stage_blocks, stages):
+    from kmerbench.models import cnn
+    torch.manual_seed(0)
+    m = cnn.CNN(2, de=16, conv_kernel=7, pool_stages=stages, layers=1, heads=4, ffn_mult=2, block=block, width=width,
+                stage_blocks=stage_blocks).eval()
+    seqs = ["ACGTNACGTTGCA" * 3, "GATTACA" * 40, "ACG"]
+    data = cnn.encode(seqs)
+    both = m(cnn.get_batch(data, torch.tensor([0, 1, 2]), "cpu"))
+    for i in range(3):
+        alone = m(cnn.get_batch(cnn.encode(seqs[i:i + 1]), torch.tensor([0]), "cpu"))
+        assert torch.allclose(both[i], alone[0], atol=1e-5)                          # batch padding does not matter
+    f = 2 ** stages
+    x, pos, valid = m.tokens(cnn.get_batch(data, torch.tensor([0, 1, 2]), "cpu"))
+    assert x.shape == (3, -(-280 // f), 16) and valid[0].sum() == -(-39 // f) and valid[2].sum() == 1
+    assert pos[0, 0] == f / 2
+    m.train(); m(cnn.get_batch(data, torch.tensor([0, 1]), "cpu")).sum().backward()
+
+
+def test_cnn_ntv3_channels_and_avgpool_ignores_padding():
+    from kmerbench.models import cnn
+
+    ch = cnn.ntv3_channels(128, 7)
+    assert len(ch) == 8 and ch[0] == 32 and ch[-1] == 128 and ch == sorted(ch)
+    m = cnn.CNN(2, de=16, pool_stages=1, layers=1, heads=4, block="ntv3")
+    x = torch.tensor([[[1.0, 3.0, 5.0, 0.0]]]); mask = torch.tensor([[[1.0, 1.0, 1.0, 0.0]]])
+    y, my = m.downsample(x, mask)
+    assert torch.allclose(y, torch.tensor([[[2.0, 5.0]]])) and my.tolist() == [[[1.0, 1.0]]]   # 5, not (5 + 0) / 2
+
+
 def test_cnn_dry_run_and_queue_configs(capsys):
-    main(["val", "--config", "configs/window_search/8_cnn_rope.yaml", "--datasets", "x", "--dry-run"])
+    main(["val", "--config", "configs/cnn_search/1_simple_x8.yaml", "--datasets", "x", "--dry-run"])
     assert "output folder: results/val_cnn_de128_conv15_pool8_L2_H4_ffn4_rope\n" in capsys.readouterr().out
+    main(["val", "--config", "configs/cnn_search/1_simple_x8.yaml", "--datasets", "x", "--dry-run", "--cnn-block",
+          "ntv3", "--pool-stages", "7", "--cnn-width", "256", "--stage-blocks", "2"])
+    assert "results/val_cnn_de128_conv15_pool128_ntv3_width256_x2blocks_L2_H4_ffn4_rope\n" in capsys.readouterr().out
     main(["val", "--config", "configs/window_search/7_w16-64-256.yaml", "--datasets", "x", "--dry-run"])
     out = capsys.readouterr().out
     assert "results/val_transformer_k3-4_w16-64-256_o0.5-0.3_de128_L2_H4_ffn4_rope" in out and "k3 w64 o0.5 step 32" in out

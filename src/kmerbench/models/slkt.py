@@ -6,6 +6,8 @@ Pipeline, one channel = (k, window, overlap):
   → embedding MLP (Linear → LayerNorm → GELU → Linear, shared by all windows of the channel) → tokens (B, S, de)
 plus the centre of every window in bp (positions for a PE).
 
+Window 0 (`win = 0` on the command line) = a global channel: one window spanning the whole sequence, centre L/2.
+
 Windows: window j covers [j*step, j*step + win), the last one [(n-1)*step, L): a tail shorter than win/2 extends it, a
 longer one gets its own window (n_slices). A k-mer starting at p belongs to window j if j*step <= p and p + k <= end_j.
 Same values as the original SLKT.transform and as the batched kmerbench.features (commit 446dcb8), with the k-mer order of
@@ -20,6 +22,7 @@ from torch.nn.utils.rnn import pad_sequence
 
 ALPHABET = "ATCG"              # k-mer code order as in the NTv3 vocabulary used by the earlier runs; N and anything else dropped
 V = len(ALPHABET)
+GLOBAL_SPAN = 2 ** 40          # span of the global channel (win 0): one window covering any sequence
 
 
 @dataclass(frozen=True)
@@ -29,11 +32,16 @@ class Channel:
     overlap: float
 
     def __post_init__(self):
-        assert self.win >= self.k, "a window has to contain at least one k-mer"
+        assert self.win == 0 or self.win >= self.k, "a window has to contain at least one k-mer"
+
+    @property
+    def span(self) -> int:
+        # window length in bp; win 0 (global channel) = longer than any sequence, hence one window per sequence
+        return self.win or GLOBAL_SPAN
 
     @property
     def step(self) -> int:
-        return self.win - round(self.overlap * self.win)
+        return self.span - round(self.overlap * self.span)
 
     @property
     def nkmers(self) -> int:
@@ -71,7 +79,7 @@ def encode(seqs) -> list[torch.Tensor]:
 
 def window_freqs(x: torch.Tensor, lengths: torch.Tensor, ch: Channel) -> tuple[torch.Tensor, torch.Tensor]:
     # x: (B, L_max) alphabet indices padded with -1, lengths: (B,) → (B, S_max, V^k) frequencies, nslices (B,)
-    dev, k, step, win = x.device, ch.k, ch.step, ch.win
+    dev, k, step, win = x.device, ch.k, ch.step, ch.span
     lengths = lengths.to(dev)
     B, L = x.shape
     nsl = n_slices(lengths, win, ch.overlap)
@@ -126,18 +134,18 @@ def featurize(seqs, chans: list[Channel], device="cuda", budget=64e6, max_rows=4
     out = []
     for ch in chans:
         parts, nsl = [], []
-        for i, j in _chunks(n_slices(lengths, ch.win, ch.overlap), 4 * ch.nkmers, budget, max_rows):
+        for i, j in _chunks(n_slices(lengths, ch.span, ch.overlap), 4 * ch.nkmers, budget, max_rows):
             x = pad_sequence(ids[i:j], batch_first=True, padding_value=-1).to(device)
             f, n = window_freqs(x, lengths[i:j], ch)
             parts.append(f.half().cpu()); nsl.append(n.cpu())
         S = max(p.shape[1] for p in parts)
         nsl = torch.cat(nsl)
         out.append({"feats": torch.cat([nn.functional.pad(p, (0, 0, 0, S - p.shape[1])) for p in parts]),
-                    "nslices": nsl, "centre": window_centres(nsl, lengths, ch.win, ch.step, S)})
+                    "nslices": nsl, "centre": window_centres(nsl, lengths, ch.span, ch.step, S)})
     return out
 
 
-def to_device_if_fits(chans: list[dict], device, max_bytes=1.5e9) -> list[dict]:
+def to_device_if_fits(chans: list[dict], device, max_bytes=3e9) -> list[dict]:
     # move a featurized dataset to the GPU if its features fit in max_bytes (batches ~20x faster), else keep it on CPU
     if sum(ch["feats"].numel() * ch["feats"].element_size() for ch in chans) > max_bytes:
         return chans

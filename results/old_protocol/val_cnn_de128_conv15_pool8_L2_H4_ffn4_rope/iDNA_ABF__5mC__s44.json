@@ -1,0 +1,210 @@
+{
+ "dataset": "iDNA_ABF/5mC",
+ "seed": 44,
+ "val_MCC": 0.8994452182331881,
+ "val_AUROC": 0.9673872875092386,
+ "val_F1": 0.9482345319080012,
+ "val_Accuracy": 0.9483282674772037,
+ "median_len": 41.0,
+ "best_epoch": 19,
+ "epochs_run": 30,
+ "n_fit": 2952,
+ "n_val": 329,
+ "n_classes": 2,
+ "n_params": 651906,
+ "precision": "bf16",
+ "seconds": 4.6,
+ "split_npz_sha256": "aaec91370bc21f0f7619a707007d234918879055bcb40f45f3012072ff4b4ad8",
+ "history": [
+  {
+   "epoch": 0,
+   "train_loss_last": 0.7494868710637093,
+   "val_MCC": 0.0
+  },
+  {
+   "epoch": 1,
+   "train_loss_last": 0.6903448030352592,
+   "val_MCC": 0.13922697814941196
+  },
+  {
+   "epoch": 2,
+   "train_loss_last": 0.6871348023414612,
+   "val_MCC": 0.0
+  },
+  {
+   "epoch": 3,
+   "train_loss_last": 0.6932671591639519,
+   "val_MCC": 0.0
+  },
+  {
+   "epoch": 4,
+   "train_loss_last": 0.6954670995473862,
+   "val_MCC": 0.0
+  },
+  {
+   "epoch": 5,
+   "train_loss_last": 0.7134779877960682,
+   "val_MCC": 0.0
+  },
+  {
+   "epoch": 6,
+   "train_loss_last": 0.6934521682560444,
+   "val_MCC": 0.0
+  },
+  {
+   "epoch": 7,
+   "train_loss_last": 0.7063789926469326,
+   "val_MCC": 0.0
+  },
+  {
+   "epoch": 8,
+   "train_loss_last": 0.6927515678107738,
+   "val_MCC": 0.0
+  },
+  {
+   "epoch": 9,
+   "train_loss_last": 0.6906304396688938,
+   "val_MCC": 0.11982748816362015
+  },
+  {
+   "epoch": 10,
+   "train_loss_last": 0.6888129040598869,
+   "val_MCC": 0.0
+  },
+  {
+   "epoch": 11,
+   "train_loss_last": 0.6705228947103024,
+   "val_MCC": 0.19113381391602088
+  },
+  {
+   "epoch": 12,
+   "train_loss_last": 0.6876702047884464,
+   "val_MCC": 0.22183039246085937
+  },
+  {
+   "epoch": 13,
+   "train_loss_last": 0.6104266997426748,
+   "val_MCC": 0.24771398924265417
+  },
+  {
+   "epoch": 14,
+   "train_loss_last": 0.53403714671731,
+   "val_MCC": 0.4693516918898046
+  },
+  {
+   "epoch": 15,
+   "train_loss_last": 0.5317807756364346,
+   "val_MCC": 0.17759253501916464
+  },
+  {
+   "epoch": 16,
+   "train_loss_last": 0.3877888862043619,
+   "val_MCC": 0.6641795326399216
+  },
+  {
+   "epoch": 17,
+   "train_loss_last": 0.2952207997441292,
+   "val_MCC": 0.8703498348811005
+  },
+  {
+   "epoch": 18,
+   "train_loss_last": 0.17930542677640915,
+   "val_MCC": 0.8864588991511281
+  },
+  {
+   "epoch": 19,
+   "train_loss_last": 0.18266947357915342,
+   "val_MCC": 0.8994452182331881
+  },
+  {
+   "epoch": 20,
+   "train_loss_last": 0.14152359403669834,
+   "val_MCC": 0.8872459571209846
+  },
+  {
+   "epoch": 21,
+   "train_loss_last": 0.08243242755997926,
+   "val_MCC": 0.8881676827537731
+  },
+  {
+   "epoch": 22,
+   "train_loss_last": 0.10022780112922192,
+   "val_MCC": 0.8358771578936937
+  },
+  {
+   "epoch": 23,
+   "train_loss_last": 0.08556215837597847,
+   "val_MCC": 0.8759552379163096
+  },
+  {
+   "epoch": 24,
+   "train_loss_last": 0.11528117582201958,
+   "val_MCC": 0.8864588991511281
+  },
+  {
+   "epoch": 25,
+   "train_loss_last": 0.01420091520412825,
+   "val_MCC": 0.8759552379163096
+  },
+  {
+   "epoch": 26,
+   "train_loss_last": 0.05164763660286553,
+   "val_MCC": 0.8750466960087812
+  },
+  {
+   "epoch": 27,
+   "train_loss_last": 0.007733083388302475,
+   "val_MCC": 0.8892253619753999
+  },
+  {
+   "epoch": 28,
+   "train_loss_last": 0.04190460717654787,
+   "val_MCC": 0.8781760299462293
+  },
+  {
+   "epoch": 29,
+   "train_loss_last": 0.016096682607894763,
+   "val_MCC": 0.8807389851134283
+  }
+ ],
+ "config": {
+  "config": "configs/window_search/8_cnn_rope.yaml",
+  "model": "cnn",
+  "data_root": "data/dna_foundation_benchmark",
+  "out": null,
+  "datasets": null,
+  "seeds": [
+   42,
+   43,
+   44
+  ],
+  "k": [
+   4,
+   3
+  ],
+  "wins": [
+   256,
+   16
+  ],
+  "overlap": [
+   0.3,
+   0.5
+  ],
+  "de": 128,
+  "layers": 2,
+  "heads": 4,
+  "ffn_mult": 4,
+  "pe": "rope",
+  "conv_kernel": 15,
+  "pool_stages": 3,
+  "epochs": 100,
+  "patience": 10,
+  "min_epochs": 30,
+  "bs": 256,
+  "micro_bs": 128,
+  "lr": 0.001,
+  "wd": 0.01,
+  "bf16": true,
+  "pe_args": {}
+ }
+}

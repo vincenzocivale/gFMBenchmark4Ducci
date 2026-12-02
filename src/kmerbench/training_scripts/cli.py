@@ -36,7 +36,7 @@ def build_parser():
     r.add_argument("--seeds", type=int, nargs="+", default=[42, 43, 44])
     g = r.add_argument_group("SLKT front-end")
     g.add_argument("--k", type=int, nargs="+", default=[4, 3], help="one value for all channels, or one per window")
-    g.add_argument("--wins", type=int, nargs="+", default=[256, 16])
+    g.add_argument("--wins", type=int, nargs="+", default=[256, 16], help="window sizes in bp; 0 = one window over the whole sequence")
     g.add_argument("--overlap", type=float, nargs="+", default=[0.3, 0.5], help="one value for all channels, or one per window")
     g.add_argument("--de", type=int, default=128, help="token dimension")
     g = r.add_argument_group("transformer (downstream encoder)")
@@ -47,11 +47,19 @@ def build_parser():
     g.add_argument("--pe-arg", action="append", default=[], metavar="KEY=VALUE", help="PE constructor argument")
     g = r.add_argument_group("cnn (convolutional stem on one-hot, model cnn)")
     g.add_argument("--conv-kernel", type=int, default=15, help="width of the first convolution")
-    g.add_argument("--pool-stages", type=int, default=3, help="conv + maxpool x2 stages: tokens every 2^stages bp")
+    g.add_argument("--pool-stages", type=int, default=3, help="conv + pool x2 stages: tokens every 2^stages bp")
+    g.add_argument("--cnn-block", default="simple", choices=["simple", "ntv3"],
+                   help="simple: conv-LN-GELU + maxpool, constant width; ntv3: NTv3 ConvTowerBlock (pre-LN conv + "
+                        "residual pointwise conv, avgpool, channels growing from width/4 to width)")
+    g.add_argument("--cnn-width", type=int, help="stem channels (ntv3: last stage); default de, projected to de otherwise")
+    g.add_argument("--stage-blocks", type=int, default=1, help="conv blocks per stage, before each pooling")
     g = r.add_argument_group("training")
     g.add_argument("--epochs", type=int, default=100)
     g.add_argument("--patience", type=int, default=10)
     g.add_argument("--min-epochs", type=int, default=30, help="no early stopping before this many epochs (initial plateaus)")
+    g.add_argument("--min-steps", type=int, default=3000,
+                   help="no early stopping before this many optimizer steps either (small datasets: few steps per epoch); "
+                        "--epochs is raised to min + patience if needed")
     g.add_argument("--bs", type=int, default=256, help="rows per optimizer step (effective batch)")
     g.add_argument("--micro-bs", type=int, help="rows per forward pass, gradients accumulated up to --bs (default: --bs); memory only, same training")
     g.add_argument("--lr", type=float, default=1e-3)

@@ -1,0 +1,12 @@
+# CNN search, phase 1: block style x downsampling (docs/workflow.md). ntv3 stem, 3 stages = tokens every 8 bp
+model: cnn
+cnn_block: ntv3
+pool_stages: 3
+conv_kernel: 15
+de: 128
+layers: 2
+heads: 4
+ffn_mult: 4
+pe: rope
+seeds: [42, 43, 44]
+micro_bs: 128

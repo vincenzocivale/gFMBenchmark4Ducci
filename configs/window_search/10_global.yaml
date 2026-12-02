@@ -1,0 +1,12 @@
+# window search, round 1, control: the global channel alone (one window over the whole sequence, k 6) = one token per
+# sequence, i.e. a classifier on whole-sequence k-mer frequencies (the prior k-mer frequency approach), same encoder
+model: transformer
+k: [6]
+wins: [0]
+overlap: [0.0]
+de: 128
+layers: 2
+heads: 4
+ffn_mult: 4
+pe: rope
+seeds: [42, 43, 44]

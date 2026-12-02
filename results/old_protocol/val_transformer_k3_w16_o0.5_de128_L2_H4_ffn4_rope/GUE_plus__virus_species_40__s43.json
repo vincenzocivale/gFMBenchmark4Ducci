@@ -1,0 +1,207 @@
+{
+ "dataset": "GUE_plus/virus_species_40",
+ "seed": 43,
+ "val_MCC": 0.4079040336581796,
+ "val_AUROC": 0.9336416666666668,
+ "val_F1": 0.34747970350020346,
+ "val_Accuracy": 0.42,
+ "median_len": 5000.0,
+ "best_epoch": 5,
+ "epochs_run": 30,
+ "n_fit": 4000,
+ "n_val": 500,
+ "n_classes": 25,
+ "n_params": 425241,
+ "precision": "bf16",
+ "seconds": 70.0,
+ "split_npz_sha256": "aaec91370bc21f0f7619a707007d234918879055bcb40f45f3012072ff4b4ad8",
+ "history": [
+  {
+   "epoch": 0,
+   "train_loss_last": 2.5915465354919434,
+   "val_MCC": 0.16230482167166504
+  },
+  {
+   "epoch": 1,
+   "train_loss_last": 2.181168794631958,
+   "val_MCC": 0.20736985461332186
+  },
+  {
+   "epoch": 2,
+   "train_loss_last": 1.8742074966430664,
+   "val_MCC": 0.26133388053196727
+  },
+  {
+   "epoch": 3,
+   "train_loss_last": 1.688346266746521,
+   "val_MCC": 0.3293093755740499
+  },
+  {
+   "epoch": 4,
+   "train_loss_last": 1.5801732540130615,
+   "val_MCC": 0.377423334004409
+  },
+  {
+   "epoch": 5,
+   "train_loss_last": 1.4829950332641602,
+   "val_MCC": 0.4079040336581796
+  },
+  {
+   "epoch": 6,
+   "train_loss_last": 1.403855562210083,
+   "val_MCC": 0.4044902342703627
+  },
+  {
+   "epoch": 7,
+   "train_loss_last": 1.3241329193115234,
+   "val_MCC": 0.40362285798583697
+  },
+  {
+   "epoch": 8,
+   "train_loss_last": 1.2450323104858398,
+   "val_MCC": 0.3882648786610592
+  },
+  {
+   "epoch": 9,
+   "train_loss_last": 1.148219347000122,
+   "val_MCC": 0.3688780988259714
+  },
+  {
+   "epoch": 10,
+   "train_loss_last": 1.1810028553009033,
+   "val_MCC": 0.3945361683819487
+  },
+  {
+   "epoch": 11,
+   "train_loss_last": 0.9942858815193176,
+   "val_MCC": 0.3905831284231093
+  },
+  {
+   "epoch": 12,
+   "train_loss_last": 0.9249771237373352,
+   "val_MCC": 0.4026477257429387
+  },
+  {
+   "epoch": 13,
+   "train_loss_last": 1.004624605178833,
+   "val_MCC": 0.38302268718938404
+  },
+  {
+   "epoch": 14,
+   "train_loss_last": 0.8496252298355103,
+   "val_MCC": 0.4012729724490456
+  },
+  {
+   "epoch": 15,
+   "train_loss_last": 0.7659066319465637,
+   "val_MCC": 0.34344863619786
+  },
+  {
+   "epoch": 16,
+   "train_loss_last": 0.7426625490188599,
+   "val_MCC": 0.39795980883138643
+  },
+  {
+   "epoch": 17,
+   "train_loss_last": 0.6179054975509644,
+   "val_MCC": 0.3898395602856891
+  },
+  {
+   "epoch": 18,
+   "train_loss_last": 0.6050676107406616,
+   "val_MCC": 0.37685904589222763
+  },
+  {
+   "epoch": 19,
+   "train_loss_last": 0.48019856214523315,
+   "val_MCC": 0.3636762735681075
+  },
+  {
+   "epoch": 20,
+   "train_loss_last": 0.4262247085571289,
+   "val_MCC": 0.4010591922763607
+  },
+  {
+   "epoch": 21,
+   "train_loss_last": 0.3093772232532501,
+   "val_MCC": 0.4062455306059433
+  },
+  {
+   "epoch": 22,
+   "train_loss_last": 0.46715086698532104,
+   "val_MCC": 0.3909950935270658
+  },
+  {
+   "epoch": 23,
+   "train_loss_last": 0.28674623370170593,
+   "val_MCC": 0.38321260340128926
+  },
+  {
+   "epoch": 24,
+   "train_loss_last": 0.2567416727542877,
+   "val_MCC": 0.3864420987308492
+  },
+  {
+   "epoch": 25,
+   "train_loss_last": 0.16770027577877045,
+   "val_MCC": 0.37884590994994827
+  },
+  {
+   "epoch": 26,
+   "train_loss_last": 0.16864120960235596,
+   "val_MCC": 0.39127435817162065
+  },
+  {
+   "epoch": 27,
+   "train_loss_last": 0.1356174200773239,
+   "val_MCC": 0.3556426830522678
+  },
+  {
+   "epoch": 28,
+   "train_loss_last": 0.08258654177188873,
+   "val_MCC": 0.3701142261651788
+  },
+  {
+   "epoch": 29,
+   "train_loss_last": 0.03891410678625107,
+   "val_MCC": 0.4012357026083833
+  }
+ ],
+ "config": {
+  "config": "configs/window_search/1_w16.yaml",
+  "model": "transformer",
+  "data_root": "data/dna_foundation_benchmark",
+  "out": null,
+  "datasets": null,
+  "seeds": [
+   42,
+   43,
+   44
+  ],
+  "k": [
+   3
+  ],
+  "wins": [
+   16
+  ],
+  "overlap": [
+   0.5
+  ],
+  "de": 128,
+  "layers": 2,
+  "heads": 4,
+  "ffn_mult": 4,
+  "pe": "rope",
+  "conv_kernel": 15,
+  "pool_stages": 3,
+  "epochs": 100,
+  "patience": 10,
+  "min_epochs": 30,
+  "bs": 256,
+  "micro_bs": null,
+  "lr": 0.001,
+  "wd": 0.01,
+  "bf16": true,
+  "pe_args": {}
+ }
+}

@@ -1,0 +1,12 @@
+# window search, round 1: the best pair (16 + 256) + a global channel (one window over the whole sequence, k 6).
+# The global channel is added to both best window sets of the first search (16+256 and 16+64+256, within seed noise).
+model: transformer
+k: [3, 4, 6]
+wins: [16, 256, 0]
+overlap: [0.5, 0.3, 0.0]
+de: 128
+layers: 2
+heads: 4
+ffn_mult: 4
+pe: rope
+seeds: [42, 43, 44]

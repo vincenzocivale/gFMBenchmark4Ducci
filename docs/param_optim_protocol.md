@@ -52,6 +52,33 @@ species classification at 10,000 bp is held out for this).
 - Every method gets the same number of trials (or the same compute), with a search space of comparable size.
   Otherwise the method that received more tuning wins by construction.
 
+### Search spaces
+
+Common to all: the encoder (2-layer transformer, de 128, 4 heads, ffn ×4, RoPE in bp), training (below), 58 datasets ×
+3 seeds. Each search runs in rounds; a round starts only when the previous one is complete, and every choice uses the
+results of the current protocol (not `results/old_protocol/`).
+
+**SLKT, 13 configurations** (`configs/window_search/`), forward selection over window sets:
+- round 1, 10 configurations:
+  - single scales: w16 (k3), w64 (k3), w256 (k4);
+  - every pair and the triple: 16+64, 16+256, 64+256, 16+64+256;
+  - the global channel (one window over the whole sequence, k6) added to the two best window sets of the first
+    window search, which were within seed noise of each other (16+256 and 16+64+256);
+  - the global channel alone: a control, equivalent to a classifier on whole-sequence k-mer frequencies (the prior
+    k-mer frequency approach), run in the same encoder and protocol.
+- round 2, 3 configurations: channel fusion mechanisms, on the window set chosen after round 1.
+
+**CNN + RoPE baseline, 10 configurations** (`configs/cnn_search/`):
+- round 1, 6 configurations: stem block {simple: conv–LayerNorm–GELU + max pool, constant width; NTv3: pre-LN conv +
+  residual pointwise conv, average pool, channels growing from width/4 to width} × downsampling {×8, ×32, ×128}
+  (3, 5, 7 pooling stages); first kernel 15.
+- round 2, 4 configurations, on the round-1 configuration with the highest mean validation MCC over the 58 datasets
+  (no tie rule: for a baseline, the strongest configuration): first kernel 9 and 21; 2 conv blocks per stage; stem
+  width 256 projected to de 128.
+
+The CNN is chosen automatically by that rule, as the strongest baseline. The SLKT window set is a design choice of the
+proposed method and also weighs results by length band and efficiency; the criterion is reported with the results.
+
 ## 6. One global configuration per method
 
 - Each method gets **one** configuration, the same on all 58 development datasets.
@@ -71,12 +98,25 @@ LayerNorm and the loss run in fp32; k-mer counting, the StandardScaler and the m
 
 ## Training and early stopping
 
-- AdamW, lr 1e-3, weight decay 0.01, at most 100 epochs, for every method.
-- Early stopping on validation MCC with patience 10, but **never before 30 epochs** (`--min-epochs 30`). Transformers
-  can sit on an initial plateau (loss ln 2, validation MCC 0) for about 20 epochs before they start learning: with
-  patience 10 alone the CNN + RoPE baseline stopped at epoch 10 with MCC 0 on `iDNA_ABF/5mC`, and reached 0.905 when
-  allowed to continue. The rule applies to every method.
-- The best epoch (highest validation MCC) is restored.
+- AdamW, constant lr 1e-3, weight decay 0.01, for every method.
+- Early stopping on validation MCC with patience 10, but **never before 30 epochs and 3000 optimizer steps**
+  (`--min-epochs 30 --min-steps 3000`): minimum epochs = max(30, ⌈3000 / steps per epoch⌉). At most 100 epochs, raised
+  to minimum + patience when the minimum is larger. The rules apply to every method and every dataset.
+- Why a minimum at all: transformers can sit on an initial plateau (loss ln 2, validation MCC 0) before they start
+  learning. With patience 10 alone the CNN + RoPE baseline stopped at epoch 10 with MCC 0 on `iDNA_ABF/5mC`, and
+  reached 0.905 when allowed to continue.
+- Why in steps as well: the plateau ends after a number of optimizer steps, not epochs, and a small dataset has few
+  steps per epoch (`iDHS-EL/DNase_I`, 639 training rows = 3 steps per epoch = 90 steps in 30 epochs). With 30 epochs
+  only, the CNN + RoPE baseline stayed at MCC ≈ 0 on `iDHS-EL/DNase_I` and `mouse/mouse_TFBS_1`, `_4`, `_5`; with
+  3000 steps it left the plateau in 11 of 12 runs (validation MCC 0.000 / 0.064 / 0.064 / 0.134 → 0.400 / 0.317 /
+  0.504 / 0.390; one `mouse_TFBS_4` seed stays at 0.08). Check runs: `results/protocol_checks/min_steps_cnn_small_datasets`.
+  The rule changes training on every dataset with fewer than 25,600 training rows (42 of 58).
+- The best epoch (highest validation MCC) is restored, so a longer minimum cannot lower the validation MCC of a run.
+- Each result JSON records the effective budget (`min_epochs_eff`, `max_epochs_eff`).
+
+Superseded protocol: the first window search (SLKT window sets, the global channel and the first CNN + RoPE run) used
+30 epochs as the only minimum. Those results are kept in `results/old_protocol/` for reference and are not used for any
+choice; every configuration is rerun with the rule above, and all choices are made on the rerun results.
 
 ## Batch size
 
