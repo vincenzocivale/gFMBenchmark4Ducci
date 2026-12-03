@@ -1,9 +1,9 @@
-"""python -m kmerbench val --config configs/slkt_transformer.yaml [--k ..] [--wins ..] [--overlap ..] [--datasets A B]
+"""python -m training_scripts val --config configs/slkt_transformer.yaml [--k ..] [--wins ..] [--overlap ..] [--datasets A B]
                           [--seeds 42 43 44] [--out DIR] [--dry-run]    benchmark one front-end on the development set
-   python -m kmerbench queue configs/window_search/*.yaml [-- val options]  several runs in a row, then aggregate
-   python -m kmerbench aggregate [--results results]                    one table over all runs in results/
-   python -m kmerbench splits [--overwrite]                             add missing datasets to the frozen split
-   python -m kmerbench pes                                              list the registered positional encodings
+   python -m training_scripts queue configs/window_search/*.yaml [-- val options]  several runs in a row, then aggregate
+   python -m training_scripts aggregate [--results results]                    one table over all runs in results/
+   python -m training_scripts splits [--overwrite]                             add missing datasets to the frozen split
+   python -m training_scripts pes                                              list the registered positional encodings
 Precedence: argparse defaults < --config YAML (keys = option names with _ for -) < command line."""
 import argparse
 import sys
@@ -11,14 +11,14 @@ from pathlib import Path
 
 import yaml
 
-from ..dataset.data import DATA_ROOT
+from .data import DATA_ROOT
 
 
 def build_parser():
     p = argparse.ArgumentParser(prog="kmerbench")
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("pes", help="list the registered positional encodings")
-    s = sub.add_parser("splits", help="add missing datasets to dataset/val_idx.npz and dataset/splits.json")
+    s = sub.add_parser("splits", help="add missing datasets to data/splits/val_idx.npz and splits.json")
     s.add_argument("--data-root", default=DATA_ROOT)
     s.add_argument("--overwrite", action="store_true", help="rebuild the whole split (default: only add missing datasets)")
     q = sub.add_parser("queue", help="run several configs one after the other (a failure is logged and skipped), then aggregate")
@@ -43,7 +43,7 @@ def build_parser():
     g.add_argument("--layers", type=int, default=2)
     g.add_argument("--heads", type=int, default=4)
     g.add_argument("--ffn-mult", type=int, default=4, help="feed-forward hidden size = ffn_mult * de")
-    g.add_argument("--pe", default="rope", help="positional encoding on window centres in bp, see `python -m kmerbench pes`")
+    g.add_argument("--pe", default="rope", help="positional encoding on window centres in bp, see `python -m training_scripts pes`")
     g.add_argument("--pe-arg", action="append", default=[], metavar="KEY=VALUE", help="PE constructor argument")
     g = r.add_argument_group("cnn (convolutional stem on one-hot, model cnn)")
     g.add_argument("--conv-kernel", type=int, default=15, help="width of the first convolution")
@@ -118,11 +118,11 @@ def main(argv=None):
     cmd = a.cmd
     delattr(a, "cmd")
     if cmd == "pes":
-        from ..models.pe import REGISTRY
+        from kmerbench.models.pe import REGISTRY
         for name, cls in REGISTRY.items():
             print(f"{name:12s} {(cls.__doc__ or '').strip().splitlines()[0]}")
     elif cmd == "splits":
-        from ..dataset.data import make_splits
+        from .data import make_splits
         make_splits(a.data_root, overwrite=a.overwrite)
     elif cmd == "queue":
         run_queue(a.configs, a.results, extra)

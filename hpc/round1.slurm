@@ -10,7 +10,7 @@
 #
 # Before submitting: repo cloned on Leonardo, data copied (data/dna_foundation_benchmark, data/gue_plus; the split
 # files are in git), and the environment line below edited. Submit from the repo root (SLURM does not create the
-# folder of --output):  mkdir -p logs && sbatch scripts/leonardo/round1.sbatch
+# folder of --output):  mkdir -p logs && sbatch hpc/round1.slurm
 #SBATCH --job-name=kmerbench_round1
 #SBATCH --account=IscrC_MIMIR
 #SBATCH --partition=boost_usr_prod
@@ -47,13 +47,13 @@ QUEUES=(
 # fail fast: environment, GPUs, data, and every configuration resolves (dry run, no training)
 python -c "import torch, kmerbench; assert torch.cuda.device_count() == 4, torch.cuda.device_count()"
 test -d data/dna_foundation_benchmark && test -d data/gue_plus
-for q in "${QUEUES[@]}"; do for cfg in $q; do python -m kmerbench val --config "$cfg" --dry-run > /dev/null; done; done
+for q in "${QUEUES[@]}"; do for cfg in $q; do python -m training_scripts val --config "$cfg" --dry-run > /dev/null; done; done
 git rev-parse HEAD > "$LOGS/commit.txt"; git status --short >> "$LOGS/commit.txt"
 nvidia-smi > "$LOGS/nvidia-smi.txt"
 
 PIDS=()
 for i in 0 1 2 3; do
-  CUDA_VISIBLE_DEVICES=$i python -m kmerbench queue ${QUEUES[$i]} --results results > "$LOGS/gpu$i.log" 2>&1 &
+  CUDA_VISIBLE_DEVICES=$i python -m training_scripts queue ${QUEUES[$i]} --results results > "$LOGS/gpu$i.log" 2>&1 &
   PIDS+=($!)
 done
 # GPU utilization every 5 min (to decide whether 2 queues per GPU would pay off in round 2)
@@ -62,5 +62,5 @@ MON=$!
 for p in "${PIDS[@]}"; do wait "$p" || true; done          # a failed configuration is logged by the queue and skipped
 kill "$MON" 2>/dev/null || true
 
-python -m kmerbench aggregate --results results              # the queues also aggregate; this is the final table
+python -m training_scripts aggregate --results results              # the queues also aggregate; this is the final table
 grep -h -E "^(ok|FAILED) " "$LOGS"/gpu*.log || true

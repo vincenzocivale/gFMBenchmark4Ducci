@@ -6,8 +6,8 @@ import numpy as np
 import pytest
 import torch
 
-from kmerbench.training_scripts.cli import main
-from kmerbench.dataset.data import load_split, make_splits
+from training_scripts.cli import main
+from training_scripts.data import load_split, make_splits
 from kmerbench.models import registry
 from kmerbench.models.slkt import (ALPHABET, Channel, SLKTFrontend, channels, encode, featurize, fit_standardizer, get_batch,
                             n_slices, window_centres)
@@ -186,7 +186,7 @@ def test_transformer_rejects_index_only_pe():
 
 def test_length_bands_and_table():
     import pandas as pd
-    from kmerbench.training_scripts.report import length_band, mcc_table
+    from training_scripts.report import length_band, mcc_table
     assert [length_band(x) for x in (41, 101, 500, 5000)] == ["<60 bp", "60-400 bp", "400-2000 bp", ">=2000 bp"]
     s = pd.DataFrame({"MCC_mean": [0.2, 0.4, 0.9], "MCC_std": [0.01, 0.03, 0.02],
                       "length_band": ["<60 bp", "<60 bp", ">=2000 bp"]})
@@ -196,7 +196,7 @@ def test_length_bands_and_table():
 
 def test_aggregate_reads_runs(tmp_path):
     import pandas as pd
-    from kmerbench.training_scripts.aggregate import aggregate
+    from training_scripts.aggregate import aggregate
     for run, mcc in (("val_a", 0.5), ("val_b", 0.7)):
         d = tmp_path / run
         d.mkdir()
@@ -269,7 +269,7 @@ def test_cnn_dry_run_and_queue_configs(capsys):
 
 
 def test_fit_waits_min_epochs_on_a_plateau():
-    from kmerbench.training_scripts.train import fit
+    from training_scripts.train import fit
     curve = iter([0.0] * 20 + [0.5, 0.6] + [0.6] * 50)                                  # plateau, then learning
     best, best_epoch, hist = fit(100, 10, lambda: {}, lambda: next(curve), lambda: None, lambda s: None, min_epochs=30)
     assert best == 0.6 and best_epoch == 21 and len(hist) == 32                       # patience counts after the plateau

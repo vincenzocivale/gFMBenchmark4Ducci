@@ -14,10 +14,10 @@ import torch
 import torch.nn as nn
 from sklearn.metrics import accuracy_score, f1_score, matthews_corrcoef, roc_auc_score
 
-from ..dataset.data import N_DEV_DATASETS, SPLIT_NPZ, list_datasets, load_split, sha256_file
-from ..models import registry
-from ..models import cnn
-from ..models.slkt import channels, featurize, fit_standardizer, get_batch, to_device_if_fits
+from .data import N_DEV_DATASETS, SPLIT_NPZ, list_datasets, load_split, sha256_file
+from kmerbench.models import registry
+from kmerbench.models import cnn
+from kmerbench.models.slkt import channels, featurize, fit_standardizer, get_batch, to_device_if_fits
 from .report import length_band, mcc_table
 
 

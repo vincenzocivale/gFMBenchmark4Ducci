@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from ..dataset.data import EXTRA, N_DEV_DATASETS
+from .data import EXTRA, N_DEV_DATASETS
 from .report import BANDS, mcc_table
 
 

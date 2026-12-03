@@ -12,7 +12,7 @@ Split (docs/param_optim_protocol.md):
   stopping);
 - EXTRA tasks: the official dev.csv is the validation set and the whole train.csv is used for training; rows are train.csv
   followed by dev.csv, so the validation indices are the dev rows.
-Validation indices live in val_idx.npz next to this file (one array per dataset), their SHA-256 and the SHA-256 of every
+Validation indices live in data/splits/val_idx.npz (one array per dataset), their SHA-256 and the SHA-256 of every
 source CSV in splits.json; load_split refuses data or indices that do not match. make_splits only adds datasets that are
 missing from the manifest: frozen entries are never rewritten (except with overwrite=True).
 """
@@ -27,9 +27,9 @@ from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import LabelEncoder
 
 DATA_ROOT = "data/dna_foundation_benchmark"
-HERE = Path(__file__).resolve().parent
-SPLIT_NPZ = HERE / "val_idx.npz"
-MANIFEST = HERE / "splits.json"
+SPLIT_DIR = Path(__file__).resolve().parents[2] / "data/splits"                 # repo root, whatever the cwd
+SPLIT_NPZ = SPLIT_DIR / "val_idx.npz"
+MANIFEST = SPLIT_DIR / "splits.json"
 SPLIT_SEED, VAL_FRAC = 42, 0.1
 
 # extra development tasks with an official validation file: name → folder holding train.csv and dev.csv (test.csv unused)

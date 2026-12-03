@@ -22,13 +22,13 @@ species classification at 10,000 bp is held out for this).
 
 ## 2. The split is saved, with hashes
 
-- Validation row indices: `src/kmerbench/dataset/val_idx.npz`, one array per dataset (0-based rows of `train.csv`,
+- Validation row indices: `data/splits/val_idx.npz`, one array per dataset (0-based rows of `train.csv`,
   header excluded; for GUE+ virus, rows of `train.csv` followed by `dev.csv`, so the validation rows are the dev rows).
-- Manifest: [`src/kmerbench/dataset/splits.json`](../src/kmerbench/dataset/splits.json): for each dataset the sizes, the
+- Manifest: [`data/splits/splits.json`](../data/splits/splits.json): for each dataset the sizes, the
   number of classes, the SHA-256 of every source CSV (`train.csv`, plus `dev.csv` for GUE+) and of the validation
   indices, plus the SHA-256 of the `.npz`.
-- `kmerbench.dataset.data.load_split` checks the hashes and refuses to run if the data or the indices changed.
-- `python -m kmerbench splits` only adds datasets missing from the manifest; frozen entries are never rewritten (the
+- `training_scripts.data.load_split` checks the hashes and refuses to run if the data or the indices changed.
+- `python -m training_scripts splits` only adds datasets missing from the manifest; frozen entries are never rewritten (the
   GUE+ task was added this way, the 57 entries are unchanged).
 
 ## 3. Seeds
@@ -137,10 +137,10 @@ noise is declared, not corrected. Smallest (validation rows): `iDHS-EL/DNase_I` 
 
 ```bash
 export PYTHONNOUSERSITE=1 PYTHONPATH=src
-python -m kmerbench val --config configs/slkt_transformer.yaml --dry-run   # resolved config and output folder
-python -m kmerbench val --config configs/slkt_transformer.yaml             # 58 datasets × 3 seeds
-python -m kmerbench queue configs/window_search/*.yaml                    # several runs in a row, then aggregate
-python -m kmerbench aggregate                                              # one table over all runs
+python -m training_scripts val --config configs/slkt_transformer.yaml --dry-run   # resolved config and output folder
+python -m training_scripts val --config configs/slkt_transformer.yaml             # 58 datasets × 3 seeds
+python -m training_scripts queue configs/window_search/*.yaml                    # several runs in a row, then aggregate
+python -m training_scripts aggregate                                              # one table over all runs
 ```
 
 Each run writes `results/val_<model>_k<k>_w<wins>_o<overlap>_de<de><encoder options>/`: one JSON per dataset and seed

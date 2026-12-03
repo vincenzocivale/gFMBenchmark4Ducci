@@ -13,10 +13,10 @@ dependencies = ["numpy", "pandas", "scipy", "scikit-learn", "PyYAML", "torch>=2.
 test = ["pytest>=8"]
 
 [project.scripts]
-kmerbench = "kmerbench.training_scripts.cli:main"
+kmerbench = "training_scripts.cli:main"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/kmerbench"]
+packages = ["src/kmerbench", "src/training_scripts"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
