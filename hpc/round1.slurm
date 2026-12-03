@@ -9,29 +9,32 @@
 # a timeout or a failure continues where it stopped.
 #
 # Before submitting: repo cloned on Leonardo, data copied (data/dna_foundation_benchmark, data/gue_plus; the split
-# files are in git), and the environment line below edited. Submit from the repo root (SLURM does not create the
-# folder of --output):  mkdir -p logs && sbatch hpc/round1.slurm
+# files are in git), env kmerbench installed (pip install -e '.[test]'). Submit from the repo root (SLURM does not
+# create the folder of --output):  mkdir -p hpc/logs && sbatch hpc/round1.slurm
 #SBATCH --job-name=kmerbench_round1
 #SBATCH --account=IscrC_MIMIR
 #SBATCH --partition=boost_usr_prod
 #SBATCH --nodes=1
-#SBATCH --ntasks=1
+#SBATCH --ntasks-per-node=1
 #SBATCH --gres=gpu:4
 #SBATCH --cpus-per-task=32
 #SBATCH --mem=0
-#SBATCH --exclusive
 #SBATCH --time=15:00:00
-#SBATCH --output=logs/%x_%j.out
+#SBATCH --output=hpc/logs/kmerbench1_%j.out
+#SBATCH --error=hpc/logs/kmerbench1_%j.err
+#SBATCH --mail-type=ALL
+#SBATCH --mail-user=t.ducci@student.unisi.it
 
-set -euo pipefail
 
-# --- environment: edit to the way the Python environment (torch, numpy, pandas, sklearn, yaml) is activated ---
-source "$HOME/miniconda3/etc/profile.d/conda.sh" && conda activate kmerbench
-# ---------------------------------------------------------------------------------------------------------------
+export MAMBA_EXE="$HOME/.local/bin/micromamba"
+export MAMBA_ROOT_PREFIX="$HOME/micromamba"
+eval "$("$MAMBA_EXE" shell hook --shell bash --root-prefix "$MAMBA_ROOT_PREFIX" 2>/dev/null)"
+micromamba activate kmerbench
+set -euo pipefail                                          # after the activation: the micromamba hook breaks under -u
 
-export PYTHONNOUSERSITE=1 PYTHONPATH=src OMP_NUM_THREADS=8 MKL_NUM_THREADS=8
+export PYTHONNOUSERSITE=1 OMP_NUM_THREADS=8 MKL_NUM_THREADS=8
 STAMP=$(date +%Y%m%d_%H%M)
-LOGS=logs/round1_$STAMP
+LOGS=hpc/logs/round1_$STAMP
 mkdir -p "$LOGS" results
 
 W=configs/window_search
