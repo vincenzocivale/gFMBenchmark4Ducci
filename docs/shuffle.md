@@ -109,6 +109,10 @@ the usual masked objective at the same cost?
 - Fine-tuning: `python -m training_scripts val --config configs/finetune/<cfg>.yaml` (`--init-from model.pt` loads the
   pretrained network into the `cnn` model, 4-layer encoder; the head is new). `--fit-rows N` trains on N labels
   (a fixed stratified subsample per dataset, the same for every model).
+- Learning rate: the benchmark protocol trains at a constant 1e-3 without warm-up. That is high for a pretrained
+  encoder and may erase what it learned, so `scripts/run_finetune_lowlr.sh` repeats the fine-tuning comparison at 1e-4
+  (the same for random weights, shuffle and masked; all labels, 500 and 5000 labels; results in `results/finetune_lr1e-4`
+  and `results/fewlabels_lr1e-4`).
 - Stuck runs: the CNN + RoPE model sometimes stays at validation MCC 0 for a whole run (seen on EMP/Yeast_H3K79me3,
   seed 42). Such a run is not a result. `scripts/ceiling_table.py` and `scripts/compare_runs.py` leave it out and count
   it; `scripts/rerun_stuck.sh <results folder>` reruns it with seed 43 once the job that owns the folder has finished.

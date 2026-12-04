@@ -39,5 +39,10 @@ A=data/genome/annot/annot_blocks.npz
       $PY scripts/compare_runs.py results/fewlabels/fit$n/cnn_L4_random $(ls -d results/fewlabels/fit$n/*/ | grep -v cnn_L4_random) --out results/fewlabels/fit$n 2>&1
     else echo "no result of the random-weights run yet"; fi
   done
+  for d in results/finetune_lr* results/fewlabels_lr*/fit*; do          # the lower learning-rate variant (run_finetune_lowlr.sh)
+    [ -d "$d/cnn_L4_random" ] || continue
+    echo; echo "## 7. Twin comparison at a lower learning rate: $d"; echo
+    $PY scripts/compare_runs.py "$d/cnn_L4_random" $(ls -d "$d"/*/ | grep -v cnn_L4_random) --out "$d" 2>&1
+  done
 } > "$OUT" 2>&1
 echo "written $OUT ($(wc -l < "$OUT") lines)"
