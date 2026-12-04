@@ -1,12 +1,14 @@
 """Pretraining on genome windows (docs/shuffle.md, phase 1b and 3).
 
-python -m shuffle_pretrain train --model cnn|cnn-cell|cnn-base|kmer-linear|kmer-bag|mlm|mlm-base --k 3 --cell 64 --out results/discriminator/<name> ...
+python -m shuffle_pretrain train --model cnn|cnn-cell|cnn-base|joint-base|kmer-linear|kmer-bag|mlm|mlm-base --k 3 --cell 64 --out results/discriminator/<name> ...
 - cnn, cnn-cell, kmer-linear, kmer-bag: shuffle discrimination. Cells of the window are replaced by exact k-mer-preserving
   shuffles with probability --p-shuffle; binary cross-entropy per cell (real / shuffled). Validation: AUROC of shuffled
   vs real cells, also on the cells without soft-masked bases and on the mostly soft-masked ones.
 - cnn-base: the discriminator at nucleotide resolution (U-shaped decoder, one logit per base). On cells: every base has
   its cell's label, the cell's logit is the mean of its bases, same validation as cnn. With --segments LO HI: free
   segments instead of cells, labels and validation AUROC per base.
+- joint-base: both objectives summed on the same network and decoder: --mask-rate of the single bases hidden and
+  predicted (loss on the real stretches only) plus the detection of the shuffled cells or segments per base.
 - mlm: the masked twin on the same windows, no shuffle: --mask-rate of the 8 bp tokens are hidden and their bases
   predicted (cross-entropy on the hidden bases). Validation: loss and accuracy on hidden bases, with a fixed mask.
 - mlm-base: the usual masked objective: --mask-rate of the single bases are hidden and predicted one by one, through a
@@ -28,7 +30,7 @@ from sklearn.metrics import roc_auc_score
 
 from .data import Stream, Windows
 from .genome import TRAIN_CHROMS, VAL_CHROMS
-from .models import MLM, CellOnly, Discriminator, DiscriminatorBase, KmerBag, KmerLinear, MLMBase
+from .models import MLM, CellOnly, Discriminator, DiscriminatorBase, JointBase, KmerBag, KmerLinear, MLMBase
 
 NA = lambda v: "NA" if v != v else f"{v:.4f}"                    # never print "nan": watch reads it as an error
 
@@ -41,6 +43,8 @@ def build_model(a):
         return CellOnly(a.cell, **kw)
     if a.model == "cnn-base":
         return DiscriminatorBase(a.cell, **kw)
+    if a.model == "joint-base":
+        return JointBase(a.cell, **kw)
     if a.model == "mlm":
         return MLM(a.cell, **kw)
     if a.model == "mlm-base":
@@ -62,6 +66,17 @@ def is_mlm(a):
     return a.model in ("mlm", "mlm-base")
 
 
+def joint_loss(model, ids, labels, hide):
+    # labels (B, L) or (B, cells): 1 = shuffled. → detection logits, detection loss, masked loss and accuracy (hidden
+    # bases of the real stretches only: predicting what a shuffle put somewhere is noise)
+    z, m = model(ids, hide)
+    y = labels if labels.shape[1] == z.shape[1] else labels.repeat_interleave(z.shape[1] // labels.shape[1], 1)
+    det = F.binary_cross_entropy_with_logits(z.float(), y)
+    real = hide & (y < 0.5)
+    logits, target = m[real].float(), ids[real]
+    return z, det, F.cross_entropy(logits, target), (logits.argmax(-1) == target).float().mean()
+
+
 @torch.no_grad()
 def evaluate(model, val, dev, bf16, a):
     # → (cell logits or None, metrics, selection score: higher is better)
@@ -71,7 +86,13 @@ def evaluate(model, val, dev, bf16, a):
     for i in range(0, len(val["ids"]), 512):
         ids = torch.from_numpy(val["ids"][i:i + 512]).to(dev).long()
         with torch.autocast("cuda", torch.bfloat16, enabled=bf16):
-            if is_mlm(a):
+            if a.model == "joint-base":
+                hide = (torch.rand(tuple(ids.shape), generator=gen) < a.mask_rate).to(dev)
+                z, _, loss, acc = joint_loss(model, ids, torch.from_numpy(val["labels"][i:i + 512]).to(dev), hide)
+                out.append(z.float().cpu())
+                losses.append(loss.item())
+                accs.append(acc.item())
+            elif is_mlm(a):
                 hide = (torch.rand(model.hide_shape(ids), generator=gen) < a.mask_rate).to(dev)
                 loss, acc = mlm_loss(model, ids, hide)
                 losses.append(loss.item())
@@ -88,6 +109,9 @@ def evaluate(model, val, dev, bf16, a):
     m = {"val_auc": auc(y, zr), "val_acc": float(((zr > 0) == (y > 0.5)).mean()),
          "val_auc_no_repeat": auc(y[rep == 0], zr[rep == 0]), "val_auc_repeat": auc(y[rep > 0.5], zr[rep > 0.5]),
          "val_cells": int(len(y)), "val_cells_no_repeat": int((rep == 0).sum()), "val_shuffled_frac": float(y.mean())}
+    if a.model == "joint-base":                              # the masked half: loss and accuracy on hidden bases of real stretches
+        m.update(val_mlm_loss=float(np.mean(losses)), val_mlm_acc=float(np.mean(accs)))
+        return z, m, m["val_auc"] + m["val_mlm_acc"]
     return z, m, m["val_auc"]
 
 
@@ -102,7 +126,7 @@ def run(a):
     bf16 = a.bf16 and dev == "cuda" and not a.model.startswith("kmer-")
     torch.manual_seed(a.seed)
     segments = getattr(a, "segments", None)
-    assert not segments or a.model == "cnn-base", "--segments needs a model with one logit per base (cnn-base)"
+    assert not segments or a.model in ("cnn-base", "joint-base"), "--segments needs a model with one logit per base"
     kw = dict(length=a.length, k=a.k, cell=a.cell, p_shuffle=0.0 if mlm else a.p_shuffle, max_repeat=a.max_repeat,
               segments=None if mlm else segments)
     train_w, val_w = Windows(a.genome_dir, TRAIN_CHROMS, **kw), Windows(a.genome_dir, VAL_CHROMS, **kw)
@@ -125,6 +149,10 @@ def run(a):
             if mlm:
                 hide = torch.rand(model.hide_shape(ids), device=dev) < a.mask_rate
                 loss, _ = mlm_loss(model, ids, hide)
+            elif a.model == "joint-base":
+                hide = torch.rand(tuple(ids.shape), device=dev) < a.mask_rate
+                _, det, masked, _ = joint_loss(model, ids, b["labels"].to(dev), hide)
+                loss = det + masked
             else:
                 z, y = model(ids).float(), b["labels"].to(dev)
                 if z.shape[1] != y.shape[1]:                                      # one logit per base, labels per cell
@@ -143,7 +171,8 @@ def run(a):
             running = []
             history.append(row)
             shown = (f"val_loss {m['val_loss']:.4f} acc {m['val_acc']:.4f}" if mlm else
-                     f"val_auc {NA(m['val_auc'])} no_repeat {NA(m['val_auc_no_repeat'])} acc {m['val_acc']:.4f}")
+                     f"val_auc {NA(m['val_auc'])} no_repeat {NA(m['val_auc_no_repeat'])} acc {m['val_acc']:.4f}"
+                     + (f" mlm_acc {m['val_mlm_acc']:.4f}" if "val_mlm_acc" in m else ""))
             print(f"step {step}/{a.steps} loss {row['train_loss']:.4f} {shown} ({row['minutes']} min)", flush=True)
             if score > best:
                 best = score

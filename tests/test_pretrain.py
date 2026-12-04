@@ -217,3 +217,34 @@ def test_train_cli_with_segments(tmp_path):
         raise RuntimeError("cnn with --segments must be refused")
     except AssertionError:
         pass
+
+
+def test_joint_base_sums_the_two_objectives(tmp_path):
+    from shuffle_pretrain.models import JointBase
+    from shuffle_pretrain.train import joint_loss
+    torch.manual_seed(0)
+    m = JointBase(cell=64, de=32, layers=1, heads=2).eval()
+    ids = torch.randint(0, 4, (2, 256))
+    hide = torch.zeros(2, 256, dtype=torch.bool)
+    hide[:, 100] = True
+    hide[:, 200] = True
+    labels = torch.zeros(2, 256)
+    labels[:, 180:230] = 1                                               # position 200 is hidden inside a shuffled stretch
+    z, det, masked, acc = joint_loss(m, ids, labels, hide)
+    assert z.shape == (2, 256) and det.item() > 0 and masked.item() > 0 and 0 <= acc.item() <= 1
+    other = ids.clone()
+    other[:, 200] = (other[:, 200] + 1) % 4                              # its target is not in the masked loss
+    assert torch.allclose(joint_loss(m, other, labels, hide)[2], masked, atol=1e-6)
+    other = ids.clone()
+    other[:, 100] = (other[:, 100] + 1) % 4                              # this one is (and the input does not show it)
+    assert not torch.allclose(joint_loss(m, other, labels, hide)[2], masked, atol=1e-6)
+    assert torch.allclose(m(other, hide)[1], m(ids, hide)[1], atol=1e-5)
+    (det + masked).backward()
+    assert m.mlm_head.weight.grad is not None and m.base_head.weight.grad is not None and m.net.first.weight.grad is not None
+    _, g = toy_genome(tmp_path)
+    out = tmp_path / "joint"
+    main(["train", "--genome-dir", str(g), "--length", "256", "--steps", "4", "--eval-every", "2", "--val-windows", "16", "--bs", "8",
+          "--workers", "0", "--warmup", "2", "--de", "32", "--layers", "1", "--heads", "2", "--model", "joint-base", "--segments",
+          "32", "96", "--mask-rate", "0.15", "--out", str(out)])
+    f = json.loads((out / "metrics.json").read_text())["final"]
+    assert 0 < f["val_auc"] < 1 and 0 <= f["val_mlm_acc"] <= 1 and (out / "model.pt").exists()

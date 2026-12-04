@@ -8,6 +8,7 @@ hidden and the state of a hidden token predicts them. The comparison objective f
 MLMBase: the usual masked objective at nucleotide resolution: single bases are hidden and predicted one by one. The
 network is the same; a small U-shaped decoder (used only in pretraining) brings the token states back to one state per base.
 DiscriminatorBase: the shuffle discriminator with the same decoder: one logit per base.
+JointBase: both objectives at once (hidden bases predicted, shuffled stretches detected) on the same network and decoder.
 Every pretrained model keeps the network in the attribute `net` (a kmerbench CNN: stem + encoder).
 KmerLinear: the "longer words" control, a linear model on the counts of the j-mers (j = jmin..jmax) inside the cell and
 nothing else. A shuffle that keeps k-mers changes the counts of longer words; whatever this model reaches needs no network.
@@ -176,3 +177,20 @@ class DiscriminatorBase(nn.Module):
 
     def forward(self, ids):
         return self.base_head(base_states(self, ids)).squeeze(-1)
+
+
+class JointBase(nn.Module):
+    # the two objectives summed on the same network and decoder: some single bases are hidden, some stretches are
+    # shuffled; one head says per base whether it lies in a shuffled stretch (base_head, as DiscriminatorBase), the other
+    # predicts the hidden bases (mlm_head). The masked loss is taken on the real stretches only (train.py).
+    def __init__(self, cell, de=128, **kw):
+        super().__init__()
+        self.net = Discriminator(cell, de=de, **kw).net
+        add_decoder(self, de)
+        self.base_head = nn.Linear(de, 1)
+        self.mlm_head = nn.Linear(de, 4)
+
+    def forward(self, ids, hide=None):
+        # → detection logits (B, L), base logits (B, L, 4)
+        h = base_states(self, ids if hide is None else ids.masked_fill(hide, -1))
+        return self.base_head(h).squeeze(-1), self.mlm_head(h)
