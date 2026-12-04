@@ -22,9 +22,10 @@ class Windows:
     def __init__(self, genome_dir, chroms, length=1024, k=3, cell=64, p_shuffle=0.5, max_repeat=0.0):
         assert length % cell == 0, "length must be a multiple of cell"
         self.dir, self.length, self.k, self.cell, self.p = Path(genome_dir), length, k, cell, p_shuffle
-        with np.load(self.dir / "blocks.npz") as blocks:
-            starts = {c: window_starts(blocks, c, length, max_repeat) for c in chroms}
-        self.chroms = [c for c in chroms if len(starts[c])]
+        with np.load(self.dir / "blocks.npz") as blocks:                 # chromosomes missing from the genome folder are skipped
+            starts = {c: window_starts(blocks, c, length, max_repeat) for c in chroms if f"{c}_n" in blocks.files}
+        self.chroms = [c for c in chroms if c in starts and len(starts[c])]
+        assert self.chroms, f"no allowed window on {chroms} in {genome_dir}"
         self.starts = [starts[c] for c in self.chroms]
         n = np.array([len(s) for s in self.starts], dtype=np.float64)
         self.n_windows, self.weights = int(n.sum()), (n / n.sum()).tolist()
