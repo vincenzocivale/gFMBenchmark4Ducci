@@ -1,6 +1,7 @@
 """Per-dataset table of the shuffle ceilings (docs/shuffle.md): validation MCC of the CNN on the real sequences and on
 every (k, cell) shuffle, the arrangement gap (real - ceiling) and the fraction of bases the shuffle changed.
-Reads <root>/<run>/ (val_summary.csv and the JSONs), writes <root>/ceilings.csv (one row per dataset) and
+Reads the result JSONs of <root>/<run>/ (so it also works while the runs are going: every row says how many datasets it
+covers), writes <root>/ceilings.csv (one row per dataset) and
 <root>/ceilings.md (means overall and by length band). Usage: python scripts/ceiling_table.py [results/ceilings]"""
 import json
 import sys
@@ -12,18 +13,25 @@ ORDER = ["<60 bp", "60-400 bp", "400-2000 bp", ">=2000 bp"]
 
 
 def load(root):
+    # every run folder with result JSONs, finished or not: {key: (per-dataset frame, fraction of bases changed)}
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+    from training_scripts.report import length_band
     runs = {}
-    for d in sorted(p.parent for p in Path(root).glob("*/val_summary.csv")):
-        s = pd.read_csv(d / "val_summary.csv").set_index("dataset")
+    for d in sorted(p for p in Path(root).iterdir() if p.is_dir()):
         js = [json.loads(f.read_text()) for f in d.glob("*__s*.json")]
+        if not js:
+            continue
         c = js[0]["config"]
         if c["model"] != "cnn":                              # SLKT run with one channel matched to a shuffle (slkt_*.yaml)
             key = f"slkt_k{c['k'][0]}_" + (f"c{c['wins'][0]}" if c["wins"][0] else "whole")
         else:
             key = "real" if not c.get("shuffle_k") else \
                 f"k{c['shuffle_k']}_" + (f"c{c['shuffle_cell']}" if c.get("shuffle_cell") else "whole")
-        changed = pd.Series({j["dataset"]: j.get("shuffle", {}).get("changed_frac") for j in js}, dtype=float)
-        runs[key] = (s, changed)
+        j = pd.DataFrame([{"dataset": x["dataset"], "MCC": x["val_MCC"], "median_len": x["median_len"],
+                           "changed": x.get("shuffle", {}).get("changed_frac")} for x in js])
+        s = j.groupby("dataset").agg(MCC_mean=("MCC", "mean"), median_len=("median_len", "first"))
+        s["length_band"] = s.median_len.map(length_band)
+        runs[key] = (s, j.groupby("dataset").changed.first().astype(float))
     return runs
 
 
@@ -31,7 +39,7 @@ def main(root="results/ceilings"):
     runs = load(root)
     if "real" not in runs:
         sys.exit(f"no run on real sequences (configs/ceilings/cnn_real.yaml) in {root}")
-    real = runs.pop("real")[0]
+    real = runs.pop("real")[0]                             # datasets the reference has not reached yet are left out
     t = real[["median_len", "length_band"]].copy()
     t["real"] = real.MCC_mean
     keys = sorted((k for k in runs if not k.startswith("slkt_")), key=lambda k: (k.endswith("whole"), k))

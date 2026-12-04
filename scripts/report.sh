@@ -11,9 +11,9 @@ A=data/genome/annot/annot_blocks.npz
   echo "# Results on disk, $(date '+%F %H:%M') machine time, commit $(git rev-parse --short HEAD)"
   echo; echo "How to read every table: docs/shuffle.md. One seed everywhere: provisional."
   echo; echo "## 1. Shuffle ceilings (R6, R6b)"; echo
-  if ls results/ceilings/cnn_real/val_summary.csv >/dev/null 2>&1; then
+  if ls results/ceilings/cnn_real/*__s*.json >/dev/null 2>&1; then
     $PY scripts/ceiling_table.py results/ceilings >/dev/null 2>&1; sed -n '3,$p' results/ceilings/ceilings.md
-  else echo "The run on real sequences (cnn_real) has not finished its 58 datasets: no table yet. Partial per-dataset results: results/ceilings/*/*.json."; fi
+  else echo "no result of the run on real sequences (cnn_real) yet"; fi
   echo; echo "## 2. Shuffle discrimination on hg38 (R7)"; echo
   $PY -m shuffle_pretrain table results/discriminator 2>/dev/null || echo "no run yet"
   for d in results/discriminator/cnn_*/; do
