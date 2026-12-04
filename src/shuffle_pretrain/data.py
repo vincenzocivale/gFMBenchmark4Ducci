@@ -36,7 +36,8 @@ class Windows:
             self.arrays[i] = np.load(self.dir / f"{self.chroms[i]}.npy", mmap_mode="r")
         return self.arrays[i]
 
-    def window(self, rng: random.Random):
+    def window(self, rng: random.Random, k=None):
+        k = k or self.k
         i = rng.choices(range(len(self.chroms)), self.weights)[0]
         start = int(self.starts[i][rng.randrange(len(self.starts[i]))])
         x = np.asarray(self.array(i)[start:start + self.length])
@@ -44,27 +45,36 @@ class Windows:
         cells, labels = [], []
         for j in range(0, self.length, self.cell):
             c = seq[j:j + self.cell]
-            t = euler_shuffle(c, self.k, rng) if rng.random() < self.p else c
+            t = euler_shuffle(c, k, rng) if rng.random() < self.p else c
             cells.append(t)
             labels.append(t != c)
         ids = _BACK[np.frombuffer("".join(cells).encode(), dtype=np.uint8)]
         repeat = (x >= 8).reshape(-1, self.cell).mean(1)
         return ids, np.array(labels, dtype=np.float32), repeat.astype(np.float32), i, start
 
-    def batch(self, bs, rng: random.Random) -> dict:
-        rows = [self.window(rng) for _ in range(bs)]
+    def batch(self, bs, rng: random.Random, k=None) -> dict:
+        # k: the shuffle order of this batch (default: the windows' own k)
+        rows = [self.window(rng, k) for _ in range(bs)]
         return {"ids": np.stack([r[0] for r in rows]), "labels": np.stack([r[1] for r in rows]),
                 "repeat": np.stack([r[2] for r in rows]), "chrom": np.array([r[3] for r in rows]),
                 "start": np.array([r[4] for r in rows])}
 
 
 class Stream(torch.utils.data.IterableDataset):
-    # endless stream of training batches; every DataLoader worker has its own random stream
-    def __init__(self, windows: Windows, bs: int, seed: int):
-        self.windows, self.bs, self.seed = windows, bs, seed
+    # endless stream of training batches; every DataLoader worker has its own random stream.
+    # ks + total: an easy-to-hard schedule of the shuffle order: the run of `total` steps is cut in len(ks) equal parts and
+    # part i shuffles with k = ks[i] (a low k destroys more, so it is easier to detect). A worker does not know the
+    # optimizer step: it counts its own batches times the number of workers, which is the step up to the prefetch.
+    def __init__(self, windows: Windows, bs: int, seed: int, ks=None, total: int = 0):
+        self.windows, self.bs, self.seed, self.ks, self.total = windows, bs, seed, list(ks or []), total
+
+    def k_at(self, step: int):
+        return self.ks[min(len(self.ks) - 1, step * len(self.ks) // max(self.total, 1))] if self.ks else None
 
     def __iter__(self):
         info = torch.utils.data.get_worker_info()
         rng = random.Random(self.seed * 1000 + (info.id if info else 0))
+        workers, local = (info.num_workers if info else 1), 0
         while True:
-            yield self.windows.batch(self.bs, rng)
+            yield self.windows.batch(self.bs, rng, self.k_at(local * workers))
+            local += 1

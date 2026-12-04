@@ -96,7 +96,8 @@ def run(a):
     model = build_model(a).to(dev)
     n_params = sum(p.numel() for p in model.parameters())
     opt = torch.optim.AdamW(model.parameters(), lr=a.lr, weight_decay=a.wd if a.model != "kmer-linear" else 0.0)
-    loader = torch.utils.data.DataLoader(Stream(train_w, a.bs, a.seed), batch_size=None, num_workers=a.workers,
+    loader = torch.utils.data.DataLoader(Stream(train_w, a.bs, a.seed, getattr(a, "k_schedule", None), a.steps),
+                                         batch_size=None, num_workers=a.workers,
                                          multiprocessing_context="fork" if a.workers else None, prefetch_factor=4 if a.workers else None)
     history, best, t0, running = [], -float("inf"), time.time(), []
     cfg = {k: v for k, v in vars(a).items() if k != "cmd"}

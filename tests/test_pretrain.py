@@ -147,3 +147,22 @@ def test_mlm_hides_tokens_and_predicts_their_bases():
     assert not torch.allclose(out[:, 5], m(seen, hide)[:, 5], atol=1e-5)
     loss, acc = mlm_loss(m, ids, hide)
     assert loss.item() > 0 and 0 <= acc.item() <= 1
+
+
+def test_k_schedule_goes_from_easy_to_hard(tmp_path):
+    seqs, g = toy_genome(tmp_path)
+    w = Windows(g, ["chr8"], length=256, k=4, cell=64, p_shuffle=1.0, max_repeat=0.0)
+    st = Stream(w, 8, seed=0, ks=[1, 4], total=4)
+    assert [st.k_at(i) for i in range(6)] == [1, 1, 4, 4, 4, 4] and Stream(w, 8, 0).k_at(3) is None
+    it = iter(st)
+
+    def kept(b, k):                                       # do all cells of the batch keep their k-mer counts?
+        ok = True
+        for ids, start in zip(b["ids"], b["start"]):
+            got, ref = LETTERS[ids.astype(np.uint8)].tobytes().decode(), seqs["chr8"][start:start + 256]
+            ok &= all(kmer_counts(got[c:c + 64], k) == kmer_counts(ref[c:c + 64], k) for c in range(0, 256, 64))
+        return ok
+    early = [next(it) for _ in range(2)]
+    late = [next(it) for _ in range(2)]
+    assert all(kept(b, 1) for b in early) and not any(kept(b, 2) for b in early)       # k = 1: only the base counts are kept
+    assert all(kept(b, 4) for b in late)                                               # k = 4

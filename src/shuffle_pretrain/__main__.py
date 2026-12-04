@@ -23,6 +23,9 @@ def parser():
                         "(same network and windows, no shuffle, hidden tokens predicted)")
     t.add_argument("--mask-rate", type=float, default=0.3, help="mlm: fraction of the 8 bp tokens whose bases are hidden")
     t.add_argument("--k", type=int, default=3, help="the shuffle keeps the k-mer counts of every cell")
+    t.add_argument("--k-schedule", type=int, nargs="+",
+                   help="train with the shuffle order rising through these values in equal parts of the run (easy to hard), "
+                        "e.g. 2 3 4; validation always uses --k, which should be the last value")
     t.add_argument("--cell", type=int, default=64, help="cell width in bp (a multiple of 64)")
     t.add_argument("--length", type=int, default=1024, help="window length in bp (a multiple of the cell)")
     t.add_argument("--p-shuffle", type=float, default=0.5, help="probability that a cell is replaced by a shuffle")
