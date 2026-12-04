@@ -23,17 +23,21 @@ A=data/genome/annot/annot_blocks.npz
            sed -n '/^| class/,/^$/p' "$d/annotation/by_annotation.md" | head -13; }
   done
   echo; echo "## 3. Two-stream model (R8)"; echo
-  if ls results/twostream/*/val_summary.csv >/dev/null 2>&1; then $PY -m training_scripts aggregate --results results/twostream >/dev/null 2>&1; sed -n '5,$p' results/twostream/aggregate.md
-  else echo "no finished run yet"; fi
+  if ls results/twostream/*/*__s*.json >/dev/null 2>&1; then
+    echo "Reference: the CNN on real sequences of the ceilings (same protocol and seed); then the matched SLKT k4/64 bp if it exists."; echo
+    $PY scripts/compare_runs.py results/ceilings/cnn_real $(ls -d results/ceilings/slkt_k4_c64 2>/dev/null) results/twostream/*/ --out results/twostream 2>&1
+  else echo "no result yet"; fi
   echo; echo "## 4. Twin comparison (R9a): frozen probes over 6-mer features"; echo
   if ls results/probes/*/probe.csv >/dev/null 2>&1; then $PY -m shuffle_pretrain.probe compare results/probes/*/ 2>/dev/null; else echo "no finished probe run yet"; fi
   echo; echo "## 5. Twin comparison: fine-tuning, all labels"; echo
-  if ls results/finetune/*/val_summary.csv >/dev/null 2>&1; then $PY -m training_scripts aggregate --results results/finetune >/dev/null 2>&1; sed -n '5,$p' results/finetune/aggregate.md
-  else echo "no finished run yet"; fi
+  if ls results/finetune/cnn_L4_random/*__s*.json >/dev/null 2>&1; then
+    $PY scripts/compare_runs.py results/finetune/cnn_L4_random $(ls -d results/finetune/*/ | grep -v cnn_L4_random) --out results/finetune 2>&1
+  else echo "no result of the random-weights run yet"; fi
   for n in 500 5000; do
     echo; echo "## 6. Twin comparison: fine-tuning on $n labels"; echo
-    if ls results/fewlabels/fit$n/*/val_summary.csv >/dev/null 2>&1; then $PY -m training_scripts aggregate --results results/fewlabels/fit$n >/dev/null 2>&1; sed -n '5,$p' results/fewlabels/fit$n/aggregate.md
-    else echo "no finished run yet"; fi
+    if ls results/fewlabels/fit$n/cnn_L4_random/*__s*.json >/dev/null 2>&1; then
+      $PY scripts/compare_runs.py results/fewlabels/fit$n/cnn_L4_random $(ls -d results/fewlabels/fit$n/*/ | grep -v cnn_L4_random) --out results/fewlabels/fit$n 2>&1
+    else echo "no result of the random-weights run yet"; fi
   done
 } > "$OUT" 2>&1
 echo "written $OUT ($(wc -l < "$OUT") lines)"
