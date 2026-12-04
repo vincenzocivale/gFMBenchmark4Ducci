@@ -43,8 +43,9 @@ class Encoder(nn.Module):
         if not self.pe.supports_bp:
             raise ValueError(f"PE '{pe}' needs integer token indices; the encoder uses positions in bp")
 
-    def forward(self, x, pos, valid):
-        # x (B, T, de) tokens, pos (B, T) positions in bp, valid (B, T) bool → logits (B, n_classes)
+    def states(self, x, pos, valid):
+        # x (B, T, de) tokens, pos (B, T) positions in bp, valid (B, T) bool → (B, 1 + T, de): the states after the final
+        # LayerNorm, CLS first (token-level heads use the others, e.g. shuffle_pretrain)
         x = torch.cat([self.cls.expand(len(x), -1, -1), x], 1)
         pos = F.pad(pos.float(), (1, 0))                                                   # CLS at position 0
         valid = F.pad(valid, (1, 0), value=True)
@@ -56,7 +57,11 @@ class Encoder(nn.Module):
             mask = torch.where(valid[:, None, None, :], bias.expand(len(x), -1, -1)[:, None].to(x.dtype), float("-inf"))
         for blk in self.blocks:
             x = blk(x, self.pe, pos, mask)
-        return self.head(self.norm(x[:, 0]))
+        return self.norm(x)
+
+    def forward(self, x, pos, valid):
+        # → logits (B, n_classes) from the CLS state
+        return self.head(self.states(x, pos, valid)[:, 0])
 
 
 def from_args(n_classes, a):

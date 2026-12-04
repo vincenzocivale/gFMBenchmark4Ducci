@@ -1,0 +1,49 @@
+"""Models of the shuffle-discrimination experiment: ids (B, L) with values 0..3 → one logit per cell (B, L / cell).
+
+Discriminator: the CNN stem of the benchmark (tokens every 8 bp) + the common encoder; the token states go through a
+linear head and are averaged inside each cell. It sees the whole window, so the cells around a cell are its context.
+KmerLinear: the "longer words" control, a linear model on the counts of the j-mers (j = jmin..jmax) inside the cell and
+nothing else. A shuffle that keeps k-mers changes the counts of longer words; whatever this model reaches needs no network.
+"""
+import torch
+import torch.nn as nn
+
+from kmerbench.models import cnn
+
+
+class Discriminator(nn.Module):
+    def __init__(self, cell, de=128, layers=4, heads=4, ffn_mult=4, conv_kernel=15, pool_stages=3, pe="rope"):
+        super().__init__()
+        self.net = cnn.CNN(1, de, conv_kernel, pool_stages, layers, heads, ffn_mult, pe)
+        assert cell % self.net.factor == 0, f"cell must be a multiple of {self.net.factor} bp (one token)"
+        self.per_cell = cell // self.net.factor
+
+    def token_states(self, ids):
+        # → (B, 1 + T, de): CLS state, then one state per token of 2^pool_stages bp
+        b = {"ids": ids, "length": torch.full((len(ids),), ids.shape[1], device=ids.device)}
+        return self.net.encoder.states(*self.net.tokens(b))
+
+    def forward(self, ids):
+        z = self.net.encoder.head(self.token_states(ids)[:, 1:]).squeeze(-1)          # (B, T)
+        return z.view(len(ids), -1, self.per_cell).mean(-1)
+
+
+class KmerLinear(nn.Module):
+    def __init__(self, cell, jmin, jmax):
+        super().__init__()
+        self.cell, self.js = cell, list(range(jmin, jmax + 1))
+        self.w = nn.ModuleList([nn.Embedding(4 ** j, 1) for j in self.js])
+        for e in self.w:
+            nn.init.zeros_(e.weight)
+        self.b = nn.Parameter(torch.zeros(()))
+
+    def forward(self, ids):
+        x = ids.view(len(ids), -1, self.cell)                                          # (B, cells, cell)
+        out = self.b.expand(x.shape[:2])
+        for j, emb in zip(self.js, self.w):
+            n = self.cell - j + 1                                                      # j-mers fully inside the cell
+            code = torch.zeros_like(x[..., :n])
+            for i in range(j):
+                code = code * 4 + x[..., i:i + n]
+            out = out + emb(code).squeeze(-1).sum(-1)
+        return out
