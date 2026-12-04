@@ -75,6 +75,9 @@ Models (`--model`), all on the same task:
 | `cnn-cell` | the network (CNN stem + encoder) on each cell alone: words and their arrangement inside the cell |
 | `cnn` | the network on the whole window: the cell and its context |
 
+`joint-base` sums the two objectives on the same network and decoder: some single bases are hidden and predicted (loss on the
+real stretches only), and the shuffled stretches are detected per base. It tests whether shuffle detection adds to masking.
+
 `cnn-base` is the discriminator at nucleotide resolution: the same network plus a small U-shaped decoder (upsampling with
 skip connections from the stem), one logit per base. On cells it is the same task as `cnn` (the cell's logit is the mean of
 its bases). With `--segments LO HI` there are no cells: real stretches and shuffled segments of LO to HI bp alternate, the
@@ -129,6 +132,7 @@ the usual masked objective at the same cost?
 bash scripts/run_twin_eval.sh    # waits for cnn_k3_c64 and mlm_r30, then probes, fine-tuning, few labels
 bash scripts/run_mlm_base.sh     # the nucleotide-level masked comparator: train, probe, fine-tuning after the others
 bash scripts/run_base_decoder.sh # the nucleotide-resolution discriminator (cells and free segments): train, probe, fine-tuning
+bash scripts/run_joint.sh        # masked bases + shuffle detection summed (joint-base), and mlm-base beside it: train, probe
 ```
 
 The first version is small on purpose (1 M parameters, 50k steps, one seed): it says whether the direction is alive,

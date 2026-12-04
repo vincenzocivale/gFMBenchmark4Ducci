@@ -1,0 +1,15 @@
+# Fine-tuning from a pretrained checkpoint vs random initialisation, same CNN (docs/shuffle.md): masked bases plus shuffle
+# detection (k4, free segments of 32 to 256 bp) on the same network.
+model: cnn
+cnn_block: simple
+pool_stages: 3
+conv_kernel: 15
+de: 128
+layers: 4
+heads: 4
+ffn_mult: 4
+pe: rope
+seeds: [42]
+micro_bs: 32      # memory only (gradients are accumulated to batches of 256): several of these runs share one GPU
+init_from: results/discriminator/joint-base_k4_seg/model.pt
+out: results/finetune/cnn_L4_joint_k4_seg
