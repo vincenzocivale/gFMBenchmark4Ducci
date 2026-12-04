@@ -1,0 +1,97 @@
+import json
+import random
+
+import numpy as np
+import torch
+
+from kmerbench.shuffle import kmer_counts
+from shuffle_pretrain.__main__ import main
+from shuffle_pretrain.data import Stream, Windows
+from shuffle_pretrain.genome import BLOCK, LETTERS, encode, prepare, window_starts
+from shuffle_pretrain.models import Discriminator, KmerLinear
+
+
+def toy_genome(tmp_path, n=64 * 400):
+    r = random.Random(0)
+    seqs = {c: "".join(r.choice("ACGT") for _ in range(n)) for c in ("chr1", "chr8")}
+    s = seqs["chr1"]
+    s = s[:640] + "N" * 64 + s[704:1280] + s[1280:1920].lower() + s[1920:]          # an N block and a soft-masked stretch
+    seqs["chr1"] = s
+    fa = tmp_path / "g.fa"
+    fa.write_text("".join(f">{c} extra\n" + "\n".join(v[i:i + 50] for i in range(0, len(v), 50)) + "\n" for c, v in seqs.items())
+                  + ">chrUn_x\nACGT\n")
+    prepare(fa, tmp_path / "g", chroms=["chr1", "chr8"])
+    return seqs, tmp_path / "g"
+
+
+def test_genome_arrays_blocks_and_window_starts(tmp_path):
+    seqs, g = toy_genome(tmp_path)
+    x = np.load(g / "chr1.npy")
+    assert len(x) == len(seqs["chr1"]) and x.dtype == np.uint8
+    assert LETTERS[x[:640] & 3].tobytes().decode() == seqs["chr1"][:640]
+    assert (x[640:704] == 4).all() and (x[1280:1920] >= 8).all() and (x[1920:2000] < 8).all()
+    assert encode(b"ACGTacgtNn\nX").tolist() == [0, 1, 2, 3, 8, 9, 10, 11, 4, 12, 4]
+    blocks = np.load(g / "blocks.npz")
+    assert blocks["chr1_n"][10] == 64 and blocks["chr1_n"].sum() == 64 and blocks["chr1_low"][20:30].tolist() == [64] * 10
+    L = 4 * BLOCK
+    clean = window_starts(blocks, "chr1", L, 0.0)
+    assert not any(s < 1920 and s + L > 1280 for s in clean) and not any(s < 704 and s + L > 640 for s in clean)
+    anyrep = window_starts(blocks, "chr1", L, 1.0)
+    assert len(anyrep) > len(clean) and not any(s < 704 and s + L > 640 for s in anyrep)      # N never allowed
+    assert 1280 in anyrep and 1280 not in clean and (clean % BLOCK == 0).all()
+
+
+def test_windows_labels_match_the_cells(tmp_path):
+    seqs, g = toy_genome(tmp_path)
+    w = Windows(g, ["chr8"], length=256, k=3, cell=64, p_shuffle=0.5, max_repeat=0.0)
+    b = w.batch(40, random.Random(1))
+    assert b["ids"].shape == (40, 256) and b["labels"].shape == (40, 4) and b["repeat"].shape == (40, 4)
+    assert 0.2 < b["labels"].mean() < 0.8 and b["ids"].min() >= 0 and b["ids"].max() <= 3
+    for ids, lab, start in zip(b["ids"], b["labels"], b["start"]):
+        got = LETTERS[ids.astype(np.uint8)].tobytes().decode()
+        ref = seqs["chr8"][start:start + 256]
+        for c in range(4):
+            a, t = ref[c * 64:(c + 1) * 64], got[c * 64:(c + 1) * 64]
+            assert (a != t) == bool(lab[c]) and kmer_counts(a, 3) == kmer_counts(t, 3)
+            assert a[:2] == t[:2] and a[-2:] == t[-2:]
+    assert w.batch(3, random.Random(1))["ids"].tolist() == w.batch(3, random.Random(1))["ids"].tolist()
+    it = iter(Stream(w, 5, seed=0))
+    assert next(it)["ids"].shape == (5, 256)
+
+
+def test_kmer_linear_counts_longer_words():
+    m = KmerLinear(cell=16, jmin=4, jmax=5)
+    with torch.no_grad():
+        m.w[0].weight[int("0123", 4)] = 1.0                              # the 4-mer ACGT
+        m.w[1].weight[int("00000", 4)] = 10.0                            # the 5-mer AAAAA
+    seq = "ACGTACGTTTTTTTTT" + "AAAAAAGGGGGGACGT"
+    ids = torch.tensor([["ACGT".index(c) for c in seq]])
+    assert m(ids).tolist() == [[2.0, 21.0]]                               # words across the cell border are not counted
+
+
+def test_discriminator_shapes_and_gradient():
+    torch.manual_seed(0)
+    m = Discriminator(cell=64, de=32, layers=1, heads=2)
+    ids = torch.randint(0, 4, (3, 256))
+    z = m(ids)
+    assert z.shape == (3, 4)
+    z.sum().backward()
+    assert all(p.grad is not None for n, p in m.named_parameters() if "cls" not in n)
+    assert m.token_states(ids).shape == (3, 1 + 32, 32)
+
+
+def test_train_cli_runs_and_is_resumable(tmp_path, capsys):
+    _, g = toy_genome(tmp_path)
+    args = ["train", "--genome-dir", str(g), "--length", "256", "--steps", "4", "--eval-every", "2", "--val-windows", "16",
+            "--bs", "8", "--workers", "0", "--warmup", "2"]
+    for model, extra in (("kmer-linear", ["--jmax", "5", "--lr", "0.01"]), ("cnn", ["--de", "32", "--layers", "1", "--heads", "2"])):
+        out = tmp_path / "runs" / model
+        main(args + ["--model", model, "--out", str(out)] + extra)
+        m = json.loads((out / "metrics.json").read_text())
+        assert m["final"]["step"] in (2, 4) and len(m["history"]) == 2 and (out / "model.pt").exists()
+        s = np.load(out / "val_scores.npz")
+        assert s["logits"].shape == s["labels"].shape == (16, 4) and int(s["cell"]) == 64 and s["chroms"].tolist() == ["chr8"]
+        main(args + ["--model", model, "--out", str(out)] + extra)
+        assert "already finished" in capsys.readouterr().out
+    main(["table", str(tmp_path / "runs")])
+    assert "kmer-linear" in (tmp_path / "runs" / "table.md").read_text()
