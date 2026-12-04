@@ -111,7 +111,7 @@ def test_train_cli_runs_and_is_resumable(tmp_path, capsys):
             "--bs", "8", "--workers", "0", "--warmup", "2"]
     small = ["--de", "32", "--layers", "1", "--heads", "2"]
     for model, extra in (("kmer-linear", ["--jmax", "5", "--lr", "0.01"]), ("kmer-bag", ["--jmax", "5"]), ("cnn", small), ("cnn-cell", small),
-                         ("mlm", small), ("mlm-base", small + ["--mask-rate", "0.15"])):
+                         ("cnn-base", small), ("mlm", small), ("mlm-base", small + ["--mask-rate", "0.15"])):
         out = tmp_path / "runs" / model
         main(args + ["--model", model, "--out", str(out)] + extra)
         m = json.loads((out / "metrics.json").read_text())
@@ -169,3 +169,51 @@ def test_mlm_base_predicts_single_bases_without_seeing_them():
     assert loss.item() > 0 and 0 <= acc.item() <= 1 and m.up[0].weight.grad is not None
     d = Discriminator(cell=64, de=32, layers=1, heads=2)
     assert set(m.net.state_dict()) == set(d.net.state_dict())           # the evaluated network is the same CNN
+
+
+def test_discriminator_base_gives_one_logit_per_base():
+    from shuffle_pretrain.models import DiscriminatorBase, MLMBase
+    torch.manual_seed(0)
+    m = DiscriminatorBase(cell=64, de=32, layers=1, heads=2)
+    ids = torch.randint(0, 4, (2, 256))
+    z = m(ids)
+    assert z.shape == (2, 256)
+    z.sum().backward()
+    assert m.up[0].weight.grad is not None and m.base_head.weight.grad is not None and m.net.first.weight.grad is not None
+    assert set(m.net.state_dict()) == set(Discriminator(cell=64, de=32, layers=1, heads=2).net.state_dict())
+    assert set(m.state_dict()) == set(MLMBase(cell=64, de=32, layers=1, heads=2).state_dict())   # same network, same decoder
+    m.eval()
+    other = ids.clone()
+    other[:, 200:] = torch.randint(0, 4, (2, 56))                        # a change far away still reaches a base (the encoder)
+    assert not torch.allclose(m(ids)[:, 10], m(other)[:, 10], atol=1e-6)
+
+
+def test_segments_give_labels_per_base(tmp_path):
+    seqs, g = toy_genome(tmp_path)
+    w = Windows(g, ["chr8"], length=512, k=3, cell=64, max_repeat=0.0, segments=(32, 128))
+    b = w.batch(30, random.Random(2))
+    assert b["ids"].shape == (30, 512) and b["labels"].shape == (30, 512) and b["repeat"].shape == (30, 512)
+    assert 0.2 < b["labels"].mean() < 0.7
+    for ids, lab, start in zip(b["ids"], b["labels"], b["start"]):
+        got, ref = LETTERS[ids.astype(np.uint8)].tobytes().decode(), seqs["chr8"][start:start + 512]
+        assert kmer_counts(got, 3) == kmer_counts(ref, 3)                 # the whole window keeps its 3-mer counts
+        diff = np.array([a != c for a, c in zip(got, ref)])
+        assert not diff[lab == 0].any() and diff[lab == 1].mean() > 0.3   # nothing changed outside the labelled spans
+    assert not w.batch(5, random.Random(2))["labels"].tolist() == w.batch(5, random.Random(3))["labels"].tolist()
+
+
+def test_train_cli_with_segments(tmp_path):
+    _, g = toy_genome(tmp_path)
+    out = tmp_path / "seg"
+    args = ["train", "--genome-dir", str(g), "--length", "256", "--steps", "4", "--eval-every", "2", "--val-windows", "16",
+            "--bs", "8", "--workers", "0", "--warmup", "2", "--de", "32", "--layers", "1", "--heads", "2", "--out", str(out)]
+    main(args + ["--model", "cnn-base", "--segments", "32", "96"])
+    m = json.loads((out / "metrics.json").read_text())
+    assert m["final"]["val_cells"] == 16 * 256 and 0 < m["final"]["val_auc"] < 1 and not (out / "val_scores.npz").exists()
+    main(["table", str(tmp_path)])
+    assert "segments 32-96" in (tmp_path / "table.md").read_text()
+    try:
+        main(args[:-1] + [str(tmp_path / "bad"), "--model", "cnn", "--segments", "32", "96"])
+        raise RuntimeError("cnn with --segments must be refused")
+    except AssertionError:
+        pass

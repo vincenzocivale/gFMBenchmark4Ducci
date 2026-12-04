@@ -1,9 +1,12 @@
 """Pretraining on genome windows (docs/shuffle.md, phase 1b and 3).
 
-python -m shuffle_pretrain train --model cnn|cnn-cell|kmer-linear|kmer-bag|mlm|mlm-base --k 3 --cell 64 --out results/discriminator/<name> ...
+python -m shuffle_pretrain train --model cnn|cnn-cell|cnn-base|kmer-linear|kmer-bag|mlm|mlm-base --k 3 --cell 64 --out results/discriminator/<name> ...
 - cnn, cnn-cell, kmer-linear, kmer-bag: shuffle discrimination. Cells of the window are replaced by exact k-mer-preserving
   shuffles with probability --p-shuffle; binary cross-entropy per cell (real / shuffled). Validation: AUROC of shuffled
   vs real cells, also on the cells without soft-masked bases and on the mostly soft-masked ones.
+- cnn-base: the discriminator at nucleotide resolution (U-shaped decoder, one logit per base). On cells: every base has
+  its cell's label, the cell's logit is the mean of its bases, same validation as cnn. With --segments LO HI: free
+  segments instead of cells, labels and validation AUROC per base.
 - mlm: the masked twin on the same windows, no shuffle: --mask-rate of the 8 bp tokens are hidden and their bases
   predicted (cross-entropy on the hidden bases). Validation: loss and accuracy on hidden bases, with a fixed mask.
 - mlm-base: the usual masked objective: --mask-rate of the single bases are hidden and predicted one by one, through a
@@ -25,7 +28,7 @@ from sklearn.metrics import roc_auc_score
 
 from .data import Stream, Windows
 from .genome import TRAIN_CHROMS, VAL_CHROMS
-from .models import MLM, CellOnly, Discriminator, KmerBag, KmerLinear, MLMBase
+from .models import MLM, CellOnly, Discriminator, DiscriminatorBase, KmerBag, KmerLinear, MLMBase
 
 NA = lambda v: "NA" if v != v else f"{v:.4f}"                    # never print "nan": watch reads it as an error
 
@@ -36,6 +39,8 @@ def build_model(a):
         return Discriminator(a.cell, **kw)
     if a.model == "cnn-cell":
         return CellOnly(a.cell, **kw)
+    if a.model == "cnn-base":
+        return DiscriminatorBase(a.cell, **kw)
     if a.model == "mlm":
         return MLM(a.cell, **kw)
     if a.model == "mlm-base":
@@ -77,6 +82,8 @@ def evaluate(model, val, dev, bf16, a):
         m = {"val_loss": float(np.mean(losses)), "val_acc": float(np.mean(accs))}
         return None, m, -m["val_loss"]
     z = torch.cat(out).numpy()
+    if z.shape[1] != val["labels"].shape[1]:                 # one logit per base, labels per cell: the cell's logit is the mean
+        z = z.reshape(len(z), val["labels"].shape[1], -1).mean(-1)
     y, rep, zr = val["labels"].ravel(), val["repeat"].ravel(), z.ravel()
     m = {"val_auc": auc(y, zr), "val_acc": float(((zr > 0) == (y > 0.5)).mean()),
          "val_auc_no_repeat": auc(y[rep == 0], zr[rep == 0]), "val_auc_repeat": auc(y[rep > 0.5], zr[rep > 0.5]),
@@ -94,7 +101,10 @@ def run(a):
     mlm = is_mlm(a)
     bf16 = a.bf16 and dev == "cuda" and not a.model.startswith("kmer-")
     torch.manual_seed(a.seed)
-    kw = dict(length=a.length, k=a.k, cell=a.cell, p_shuffle=0.0 if mlm else a.p_shuffle, max_repeat=a.max_repeat)
+    segments = getattr(a, "segments", None)
+    assert not segments or a.model == "cnn-base", "--segments needs a model with one logit per base (cnn-base)"
+    kw = dict(length=a.length, k=a.k, cell=a.cell, p_shuffle=0.0 if mlm else a.p_shuffle, max_repeat=a.max_repeat,
+              segments=None if mlm else segments)
     train_w, val_w = Windows(a.genome_dir, TRAIN_CHROMS, **kw), Windows(a.genome_dir, VAL_CHROMS, **kw)
     val = val_w.batch(a.val_windows, random.Random(10_000 + a.seed))             # fixed validation set
     print(f"windows: {train_w.n_windows} train starts, {val_w.n_windows} validation starts; validation set "
@@ -116,7 +126,10 @@ def run(a):
                 hide = torch.rand(model.hide_shape(ids), device=dev) < a.mask_rate
                 loss, _ = mlm_loss(model, ids, hide)
             else:
-                loss = F.binary_cross_entropy_with_logits(model(ids).float(), b["labels"].to(dev))
+                z, y = model(ids).float(), b["labels"].to(dev)
+                if z.shape[1] != y.shape[1]:                                      # one logit per base, labels per cell
+                    y = y.repeat_interleave(z.shape[1] // y.shape[1], 1)
+                loss = F.binary_cross_entropy_with_logits(z, y)
         opt.zero_grad()
         loss.backward()
         torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
@@ -135,7 +148,7 @@ def run(a):
             if score > best:
                 best = score
                 torch.save({"model": model.state_dict(), "config": cfg, "step": step}, out / "model.pt")
-                if z is not None:
+                if z is not None and not segments:                               # per-cell scores for the annotation analysis
                     np.savez_compressed(out / "val_scores.npz", logits=z.astype(np.float32), labels=val["labels"],
                                         repeat=val["repeat"], chrom=val["chrom"], start=val["start"],
                                         chroms=np.array(val_w.chroms), cell=a.cell, length=a.length, k=a.k)

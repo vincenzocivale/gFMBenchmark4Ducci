@@ -6,7 +6,8 @@ CellOnly: the same network run on every cell by itself (no context): what the in
 MLM: the masked twin, same network and same windows without any shuffle: a fraction of the 8 bp tokens has its bases
 hidden and the state of a hidden token predicts them. The comparison objective for the pretraining (docs/shuffle.md).
 MLMBase: the usual masked objective at nucleotide resolution: single bases are hidden and predicted one by one. The
-network is the same; a small U-shaped decoder (used only here) brings the token states back to one state per base.
+network is the same; a small U-shaped decoder (used only in pretraining) brings the token states back to one state per base.
+DiscriminatorBase: the shuffle discriminator with the same decoder: one logit per base.
 Every pretrained model keeps the network in the attribute `net` (a kmerbench CNN: stem + encoder).
 KmerLinear: the "longer words" control, a linear model on the counts of the j-mers (j = jmin..jmax) inside the cell and
 nothing else. A shuffle that keeps k-mers changes the counts of longer words; whatever this model reaches needs no network.
@@ -113,40 +114,65 @@ class MLM(nn.Module):
         return F.cross_entropy(logits, target), (logits.argmax(-1) == target).float().mean()
 
 
+def add_decoder(model, de):
+    # the U-shaped decoder: one convolution per stage of the stem, merging the upsampled states with the stem's feature map
+    stages = len(model.net.stages)
+    model.up = nn.ModuleList([nn.Conv1d(2 * de, de, 5, padding=2) for _ in range(stages)])
+    model.up_norm = nn.ModuleList([cnn.ChannelNorm(de) for _ in range(stages)])
+
+
+def base_states(model, ids):
+    # model with .net (kmerbench CNN, simple blocks of width de), .up, .up_norm; ids (B, L) values 0..3, or -1 for a zero
+    # vector (hidden base); L a multiple of the token size, no padding → one state per base (B, L, de).
+    # The stem is run step by step to keep its feature maps at every resolution (the skips); the token states of the
+    # encoder are upsampled and merged with them, back to one state per base.
+    net = model.net
+    x = (F.one_hot(ids.clamp(min=0), 4).float() * (ids >= 0)[..., None]).transpose(1, 2)        # (B, 4, L)
+    m = torch.ones(len(ids), 1, ids.shape[1], device=ids.device)
+    x = F.gelu(net.first(x)) * m
+    skips = []
+    for stage in net.stages:
+        for blk in stage:
+            x = blk(x, m)
+        skips.append(x)
+        x, m = net.downsample(x, m)
+    pos = (torch.arange(x.shape[2], device=x.device) * net.factor + net.factor / 2).float().expand(len(x), -1)
+    y = net.encoder.states(net.proj(x.transpose(1, 2)), pos, m[:, 0] > 0)[:, 1:].transpose(1, 2)   # (B, de, T)
+    for conv, norm, skip in zip(model.up, model.up_norm, reversed(skips)):
+        y = F.interpolate(y, size=skip.shape[2], mode="nearest")
+        y = F.gelu(norm(conv(torch.cat([y, skip], 1))))
+    return y.transpose(1, 2)
+
+
 class MLMBase(nn.Module):
-    # hide (B, L): single bases. The stem is run step by step to keep its feature maps at every resolution (the skips);
-    # the decoder upsamples the token states and merges them with the skips. A hidden base is a zero vector at the input,
-    # so a skip at its position only carries what the convolutions read from its neighbours.
+    # hide (B, L): single bases. A hidden base is a zero vector at the input, so a skip at its position only carries
+    # what the convolutions read from its neighbours.
     def __init__(self, cell, de=128, **kw):
         super().__init__()
         self.net = Discriminator(cell, de=de, **kw).net
-        stages = len(self.net.stages)
-        self.up = nn.ModuleList([nn.Conv1d(2 * de, de, 5, padding=2) for _ in range(stages)])
-        self.up_norm = nn.ModuleList([cnn.ChannelNorm(de) for _ in range(stages)])
+        add_decoder(self, de)
         self.base_head = nn.Linear(de, 4)
 
     def hide_shape(self, ids):
         return tuple(ids.shape)                                      # one decision per base
 
     def forward(self, ids, hide):
-        # ids (B, L) values 0..3 (L a multiple of the token size, no padding) → logits (B, L, 4)
-        net, x = self.net, ids.masked_fill(hide, -1)
-        x = (F.one_hot(x.clamp(min=0), 4).float() * (x >= 0)[..., None]).transpose(1, 2)        # (B, 4, L)
-        m = torch.ones(len(ids), 1, ids.shape[1], device=ids.device)
-        x = F.gelu(net.first(x)) * m
-        skips = []
-        for stage in net.stages:
-            for blk in stage:
-                x = blk(x, m)
-            skips.append(x)
-            x, m = net.downsample(x, m)
-        pos = (torch.arange(x.shape[2], device=x.device) * net.factor + net.factor / 2).float().expand(len(x), -1)
-        y = net.encoder.states(net.proj(x.transpose(1, 2)), pos, m[:, 0] > 0)[:, 1:].transpose(1, 2)   # (B, de, T)
-        for conv, norm, skip in zip(self.up, self.up_norm, reversed(skips)):
-            y = F.interpolate(y, size=skip.shape[2], mode="nearest")
-            y = F.gelu(norm(conv(torch.cat([y, skip], 1))))
-        return self.base_head(y.transpose(1, 2))
+        return self.base_head(base_states(self, ids.masked_fill(hide, -1)))          # logits (B, L, 4)
 
     def masked_loss(self, ids, hide):
         logits, target = self(ids, hide)[hide].float(), ids[hide]
         return F.cross_entropy(logits, target), (logits.argmax(-1) == target).float().mean()
+
+
+class DiscriminatorBase(nn.Module):
+    # the shuffle discriminator at nucleotide resolution: the same network, the U-shaped decoder, one logit per base
+    # (B, L): is this base inside a shuffled stretch? With cells, every base of a cell has the cell's label and the cell's
+    # logit is the mean of its bases; with free segments (Windows(segments=...)) the labels are per base.
+    def __init__(self, cell, de=128, **kw):
+        super().__init__()
+        self.net = Discriminator(cell, de=de, **kw).net
+        add_decoder(self, de)
+        self.base_head = nn.Linear(de, 1)
+
+    def forward(self, ids):
+        return self.base_head(base_states(self, ids)).squeeze(-1)

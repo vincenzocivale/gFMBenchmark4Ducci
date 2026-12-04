@@ -16,8 +16,9 @@ def parser():
     t = sub.add_parser("train", help="train a discriminator (or the longer-words control) on shuffled cells")
     t.add_argument("--genome-dir", default="data/genome/hg38")
     t.add_argument("--out", required=True)
-    t.add_argument("--model", default="cnn", choices=["cnn", "cnn-cell", "kmer-linear", "kmer-bag", "mlm", "mlm-base"],
+    t.add_argument("--model", default="cnn", choices=["cnn", "cnn-cell", "cnn-base", "kmer-linear", "kmer-bag", "mlm", "mlm-base"],
                    help="cnn: the network on the whole window; cnn-cell: the same network on each cell alone (no context); "
+                        "cnn-base: the network with a U-shaped decoder, one logit per base; "
                         "kmer-linear: linear model on the counts of longer words inside the cell; kmer-bag: a learned vector per "
                         "longer word, summed over the cell, then an MLP (non-linear, no positions); mlm: the masked twin "
                         "(same network and windows, no shuffle, hidden tokens predicted); mlm-base: the usual masked objective, "
@@ -26,6 +27,8 @@ def parser():
                    help="mlm: fraction of the 8 bp tokens whose bases are hidden; mlm-base: fraction of the bases (use 0.15)")
     t.add_argument("--k", type=int, default=3, help="the shuffle keeps the k-mer counts of every cell")
     t.add_argument("--cell", type=int, default=64, help="cell width in bp (a multiple of 64)")
+    t.add_argument("--segments", type=int, nargs=2, metavar=("LO", "HI"),
+                   help="cnn-base only: no cells; real stretches and shuffled segments of LO to HI bp alternate, labels per base")
     t.add_argument("--length", type=int, default=1024, help="window length in bp (a multiple of the cell)")
     t.add_argument("--p-shuffle", type=float, default=0.5, help="probability that a cell is replaced by a shuffle")
     t.add_argument("--max-repeat", type=float, default=0.0,
@@ -60,7 +63,9 @@ def table(root):
         key = "score" if m["history"] and "score" in m["history"][0] else "val_auc"   # runs written before the mlm twin
         r = m.get("final") or (max(m["history"], key=lambda x: x[key]) if m["history"] else {})
         miss = float("nan")
-        rows.append({"run": f.parent.name, "model": c["model"], "k": c["k"], "cell": c["cell"], "max_repeat": c["max_repeat"],
+        seg = c.get("segments")
+        rows.append({"run": f.parent.name, "model": c["model"], "k": c["k"],
+                     "cell": f"segments {seg[0]}-{seg[1]}" if seg else c["cell"], "max_repeat": c["max_repeat"],
                      "finished": "final" in m, "step": r.get("step"), "val_auc": r.get("val_auc", miss),
                      "val_auc_no_repeat": r.get("val_auc_no_repeat", miss), "val_auc_repeat": r.get("val_auc_repeat", miss),
                      "mlm_val_acc": r.get("val_acc", miss) if c["model"].startswith("mlm") else miss, "n_params": m.get("n_params")})
