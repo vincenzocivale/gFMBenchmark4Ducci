@@ -9,5 +9,5 @@ heads: 4
 ffn_mult: 4
 pe: rope
 seeds: [42]
-micro_bs: 128
+micro_bs: 32      # memory only (gradients are accumulated to batches of 256): several of these runs share one GPU
 out: results/finetune/cnn_L4_random
