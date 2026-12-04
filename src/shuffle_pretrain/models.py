@@ -3,6 +3,9 @@
 Discriminator: the CNN stem of the benchmark (tokens every 8 bp) + the common encoder; the token states go through a
 linear head and are averaged inside each cell. It sees the whole window, so the cells around a cell are its context.
 CellOnly: the same network run on every cell by itself (no context): what the inside of a cell gives a network.
+MLM: the masked twin, same network and same windows without any shuffle: a fraction of the 8 bp tokens has its bases
+hidden and the state of a hidden token predicts them. The comparison objective for the pretraining (docs/shuffle.md).
+Every pretrained model keeps the network in the attribute `net` (a kmerbench CNN: stem + encoder).
 KmerLinear: the "longer words" control, a linear model on the counts of the j-mers (j = jmin..jmax) inside the cell and
 nothing else. A shuffle that keeps k-mers changes the counts of longer words; whatever this model reaches needs no network.
 """
@@ -57,3 +60,18 @@ class CellOnly(nn.Module):
 
     def forward(self, ids):
         return self.d(ids.reshape(-1, self.cell)).view(len(ids), -1)
+
+
+class MLM(nn.Module):
+    def __init__(self, cell, de=128, **kw):
+        super().__init__()
+        self.net = Discriminator(cell, de=de, **kw).net
+        self.span = self.net.factor                                  # bases per token
+        self.mlm_head = nn.Linear(de, self.span * 4)
+
+    def forward(self, ids, hide):
+        # ids (B, L) values 0..3, hide (B, L / span) bool: tokens whose bases are hidden → logits (B, T, span, 4)
+        x = ids.masked_fill(hide.repeat_interleave(self.span, 1), -1)            # -1 = zero vector, as N
+        b = {"ids": x, "length": torch.full((len(ids),), ids.shape[1], device=ids.device)}
+        h = self.net.encoder.states(*self.net.tokens(b))[:, 1:]
+        return self.mlm_head(h).view(len(ids), -1, self.span, 4)

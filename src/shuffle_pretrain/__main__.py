@@ -16,9 +16,11 @@ def parser():
     t = sub.add_parser("train", help="train a discriminator (or the longer-words control) on shuffled cells")
     t.add_argument("--genome-dir", default="data/genome/hg38")
     t.add_argument("--out", required=True)
-    t.add_argument("--model", default="cnn", choices=["cnn", "cnn-cell", "kmer-linear"],
+    t.add_argument("--model", default="cnn", choices=["cnn", "cnn-cell", "kmer-linear", "mlm"],
                    help="cnn: the network on the whole window; cnn-cell: the same network on each cell alone (no context); "
-                        "kmer-linear: linear model on the counts of longer words inside the cell")
+                        "kmer-linear: linear model on the counts of longer words inside the cell; mlm: the masked twin "
+                        "(same network and windows, no shuffle, hidden tokens predicted)")
+    t.add_argument("--mask-rate", type=float, default=0.3, help="mlm: fraction of the 8 bp tokens whose bases are hidden")
     t.add_argument("--k", type=int, default=3, help="the shuffle keeps the k-mer counts of every cell")
     t.add_argument("--cell", type=int, default=64, help="cell width in bp (a multiple of 64)")
     t.add_argument("--length", type=int, default=1024, help="window length in bp (a multiple of the cell)")
@@ -51,11 +53,14 @@ def table(root):
     rows = []
     for f in sorted(Path(root).glob("*/metrics.json")):
         m = json.loads(f.read_text())
-        c, r = m["config"], m.get("final") or (max(m["history"], key=lambda x: x["val_auc"]) if m["history"] else {})
+        c = m["config"]
+        key = "score" if m["history"] and "score" in m["history"][0] else "val_auc"   # runs written before the mlm twin
+        r = m.get("final") or (max(m["history"], key=lambda x: x[key]) if m["history"] else {})
+        miss = float("nan")
         rows.append({"run": f.parent.name, "model": c["model"], "k": c["k"], "cell": c["cell"], "max_repeat": c["max_repeat"],
-                     "finished": "final" in m, "step": r.get("step"), "val_auc": r.get("val_auc"),
-                     "val_auc_no_repeat": r.get("val_auc_no_repeat"), "val_auc_repeat": r.get("val_auc_repeat"),
-                     "n_params": m.get("n_params")})
+                     "finished": "final" in m, "step": r.get("step"), "val_auc": r.get("val_auc", miss),
+                     "val_auc_no_repeat": r.get("val_auc_no_repeat", miss), "val_auc_repeat": r.get("val_auc_repeat", miss),
+                     "mlm_val_acc": r.get("val_acc", miss) if c["model"] == "mlm" else miss, "n_params": m.get("n_params")})
     if not rows:
         print(f"no run in {root}")
         return
@@ -65,7 +70,8 @@ def table(root):
     Path(root, "table.md").write_text(
         "# Shuffle discrimination on hg38\n\nValidation AUROC (chr8) of shuffled vs real cells; `no_repeat`: cells without "
         "soft-masked bases; `repeat`: cells with more than half soft-masked. `kmer-linear` is the control on the counts of "
-        "longer words inside the cell.\n\n" + "\n".join(lines) + "\n")
+        "longer words inside the cell, `cnn-cell` the network on each cell alone; `mlm` rows are the masked twin (accuracy on "
+        "hidden bases, no AUROC).\n\n" + "\n".join(lines) + "\n")
     print("\n".join(lines))
 
 
