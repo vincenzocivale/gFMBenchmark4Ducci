@@ -115,6 +115,8 @@ the usual masked objective at the same cost?
 - Fine-tuning: `python -m training_scripts val --config configs/finetune/<cfg>.yaml` (`--init-from model.pt` loads the
   pretrained network into the `cnn` model, 4-layer encoder; the head is new). `--fit-rows N` trains on N labels
   (a fixed stratified subsample per dataset, the same for every model).
+  The few-label scripts use batches of 32 rows instead of the protocol's 256 (the same for every model): with 500 rows
+  and 256 per batch the minimum of 3000 steps would be 1500 epochs, each with a validation pass.
 - Learning rate: the benchmark protocol trains at a constant 1e-3 without warm-up. That is high for a pretrained
   encoder and may erase what it learned, so `scripts/run_finetune_lowlr.sh` repeats the fine-tuning comparison at 1e-4
   (the same for random weights, shuffle and masked; all labels, 500 and 5000 labels; results in `results/finetune_lr1e-4`
