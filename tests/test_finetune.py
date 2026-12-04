@@ -59,7 +59,7 @@ def test_missing_key_refused(tmp_path):
 
 
 def dry(capsys, *argv):
-    main(["val", "--dry-run", *argv])
+    main(["val", "--dry-run", "--datasets", "x", *argv])
     return re.search(r"output folder: (\S+)", capsys.readouterr().out).group(1)
 
 
@@ -75,7 +75,7 @@ def test_dry_run_configs(tmp_path, capsys):
 
 def test_init_from_only_for_cnn():
     with pytest.raises(AssertionError, match="only for --model cnn"):
-        main(["val", "--dry-run", "--model", "transformer", "--init-from", "x/model.pt"])
+        main(["val", "--dry-run", "--datasets", "x", "--model", "transformer", "--init-from", "x/model.pt"])
 
 
 def test_default_out_unchanged_without_init():

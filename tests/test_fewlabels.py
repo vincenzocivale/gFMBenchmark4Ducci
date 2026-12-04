@@ -43,7 +43,7 @@ def test_whole_fit_set_when_n_is_large_or_zero():
 
 def test_dry_run_folder_suffix(capsys):
     from training_scripts.cli import main
-    base = ["val", "--model", "cnn", "--dry-run"]
+    base = ["val", "--model", "cnn", "--dry-run", "--datasets", "x"]
     for extra, suffix in [(["--fit-rows", "500"], "_fit500"), (["--fit-rows", "500", "--fit-rows-seed", "2"], "_fit500s2"),
                           (["--fit-rows", "500", "--shuffle-k", "3", "--no-bf16"], "_fit500_shufk3_fp32")]:
         main(base + extra)
