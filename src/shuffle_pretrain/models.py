@@ -2,6 +2,7 @@
 
 Discriminator: the CNN stem of the benchmark (tokens every 8 bp) + the common encoder; the token states go through a
 linear head and are averaged inside each cell. It sees the whole window, so the cells around a cell are its context.
+CellOnly: the same network run on every cell by itself (no context): what the inside of a cell gives a network.
 KmerLinear: the "longer words" control, a linear model on the counts of the j-mers (j = jmin..jmax) inside the cell and
 nothing else. A shuffle that keeps k-mers changes the counts of longer words; whatever this model reaches needs no network.
 """
@@ -47,3 +48,12 @@ class KmerLinear(nn.Module):
                 code = code * 4 + x[..., i:i + n]
             out = out + emb(code).squeeze(-1).sum(-1)
         return out
+
+
+class CellOnly(nn.Module):
+    def __init__(self, cell, **kw):
+        super().__init__()
+        self.cell, self.d = cell, Discriminator(cell, **kw)
+
+    def forward(self, ids):
+        return self.d(ids.reshape(-1, self.cell)).view(len(ids), -1)

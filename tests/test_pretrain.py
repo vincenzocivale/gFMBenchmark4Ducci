@@ -78,13 +78,21 @@ def test_discriminator_shapes_and_gradient():
     z.sum().backward()
     assert all(p.grad is not None for n, p in m.named_parameters() if "cls" not in n)
     assert m.token_states(ids).shape == (3, 1 + 32, 32)
+    from shuffle_pretrain.models import CellOnly
+    c = CellOnly(cell=64, de=32, layers=1, heads=2).eval()
+    other = ids.clone()
+    other[:, 64:] = torch.randint(0, 4, (3, 192))                        # change every cell but the first
+    assert c(ids).shape == (3, 4) and torch.allclose(c(ids)[:, 0], c(other)[:, 0], atol=1e-5)   # a cell does not see the others
+    m.eval()
+    assert not torch.allclose(m(ids)[:, 0], m(other)[:, 0], atol=1e-5)   # the full model does
 
 
 def test_train_cli_runs_and_is_resumable(tmp_path, capsys):
     _, g = toy_genome(tmp_path)
     args = ["train", "--genome-dir", str(g), "--length", "256", "--steps", "4", "--eval-every", "2", "--val-windows", "16",
             "--bs", "8", "--workers", "0", "--warmup", "2"]
-    for model, extra in (("kmer-linear", ["--jmax", "5", "--lr", "0.01"]), ("cnn", ["--de", "32", "--layers", "1", "--heads", "2"])):
+    for model, extra in (("kmer-linear", ["--jmax", "5", "--lr", "0.01"]), ("cnn", ["--de", "32", "--layers", "1", "--heads", "2"]),
+                         ("cnn-cell", ["--de", "32", "--layers", "1", "--heads", "2"])):
         out = tmp_path / "runs" / model
         main(args + ["--model", model, "--out", str(out)] + extra)
         m = json.loads((out / "metrics.json").read_text())

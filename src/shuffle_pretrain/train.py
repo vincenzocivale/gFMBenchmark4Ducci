@@ -1,6 +1,6 @@
 """Training of the shuffle discriminator and of its control (docs/shuffle.md, phase 1b).
 
-python -m shuffle_pretrain train --model cnn|kmer-linear --k 3 --cell 64 --out results/discriminator/<name> ...
+python -m shuffle_pretrain train --model cnn|cnn-cell|kmer-linear --k 3 --cell 64 --out results/discriminator/<name> ...
 Training windows come from TRAIN_CHROMS, the fixed validation windows from VAL_CHROMS (genome.py); TEST_CHROMS is never
 read. Loss: binary cross-entropy per cell. Every --eval-every steps: validation AUROC (shuffled vs real cells), also on
 the cells without soft-masked bases and on the cells that are mostly soft-masked. Output folder: metrics.json (config,
@@ -19,12 +19,15 @@ from sklearn.metrics import roc_auc_score
 
 from .data import Stream, Windows
 from .genome import TRAIN_CHROMS, VAL_CHROMS
-from .models import Discriminator, KmerLinear
+from .models import CellOnly, Discriminator, KmerLinear
 
 
 def build_model(a):
+    kw = dict(de=a.de, layers=a.layers, heads=a.heads, ffn_mult=a.ffn_mult, conv_kernel=a.conv_kernel, pool_stages=a.pool_stages)
     if a.model == "cnn":
-        return Discriminator(a.cell, a.de, a.layers, a.heads, a.ffn_mult, a.conv_kernel, a.pool_stages)
+        return Discriminator(a.cell, **kw)
+    if a.model == "cnn-cell":
+        return CellOnly(a.cell, **kw)
     return KmerLinear(a.cell, a.k + 1, a.jmax)
 
 
@@ -55,7 +58,7 @@ def run(a):
         return
     out.mkdir(parents=True, exist_ok=True)
     dev = "cuda" if torch.cuda.is_available() else "cpu"
-    bf16 = a.bf16 and dev == "cuda" and a.model == "cnn"
+    bf16 = a.bf16 and dev == "cuda" and a.model != "kmer-linear"
     torch.manual_seed(a.seed)
     kw = dict(length=a.length, k=a.k, cell=a.cell, p_shuffle=a.p_shuffle, max_repeat=a.max_repeat)
     train_w, val_w = Windows(a.genome_dir, TRAIN_CHROMS, **kw), Windows(a.genome_dir, VAL_CHROMS, **kw)
@@ -64,7 +67,7 @@ def run(a):
           f"{a.val_windows} windows = {val['labels'].size} cells, {val['labels'].mean():.3f} shuffled", flush=True)
     model = build_model(a).to(dev)
     n_params = sum(p.numel() for p in model.parameters())
-    opt = torch.optim.AdamW(model.parameters(), lr=a.lr, weight_decay=a.wd if a.model == "cnn" else 0.0)
+    opt = torch.optim.AdamW(model.parameters(), lr=a.lr, weight_decay=a.wd if a.model != "kmer-linear" else 0.0)
     loader = torch.utils.data.DataLoader(Stream(train_w, a.bs, a.seed), batch_size=None, num_workers=a.workers,
                                          multiprocessing_context="fork" if a.workers else None, prefetch_factor=4 if a.workers else None)
     history, best, t0, running = [], -1.0, time.time(), []

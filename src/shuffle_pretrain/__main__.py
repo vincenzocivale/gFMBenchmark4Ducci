@@ -16,7 +16,9 @@ def parser():
     t = sub.add_parser("train", help="train a discriminator (or the longer-words control) on shuffled cells")
     t.add_argument("--genome-dir", default="data/genome/hg38")
     t.add_argument("--out", required=True)
-    t.add_argument("--model", default="cnn", choices=["cnn", "kmer-linear"])
+    t.add_argument("--model", default="cnn", choices=["cnn", "cnn-cell", "kmer-linear"],
+                   help="cnn: the network on the whole window; cnn-cell: the same network on each cell alone (no context); "
+                        "kmer-linear: linear model on the counts of longer words inside the cell")
     t.add_argument("--k", type=int, default=3, help="the shuffle keeps the k-mer counts of every cell")
     t.add_argument("--cell", type=int, default=64, help="cell width in bp (a multiple of 64)")
     t.add_argument("--length", type=int, default=1024, help="window length in bp (a multiple of the cell)")
