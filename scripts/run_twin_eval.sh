@@ -1,8 +1,8 @@
 #!/bin/bash
 # First small comparison of the two pretraining objectives (docs/shuffle.md, "Twin comparison"): random weights, the
 # k3/64 bp shuffle discriminator and its masked twin, compared by (1) frozen probes over 6-mer features, (2) fine-tuning
-# on all labels, (3) fine-tuning on 500 and 5000 labels. Waits for the two checkpoints. Resumable: rerun it and it
-# continues. Usage, from the repo root:
+# on all labels, (3) fine-tuning on 500 and 5000 labels, then (4) probes of the other discriminators and results/REPORT.md.
+# Waits for the two checkpoints. Resumable: rerun it and it continues. Usage, from the repo root:
 #   PYTHON=~/envs/kmer-attention/bin/python bash scripts/run_twin_eval.sh [GPU index, default 0]
 set -u
 GPU=${1:-0}
@@ -36,4 +36,15 @@ if [ -f scripts/run_fewlabels.sh ]; then
   echo "== 3. fine-tuning on 500 and 5000 labels  $(date '+%F %H:%M')"
   bash scripts/run_fewlabels.sh "$GPU"
 fi
+echo "== 4. frozen probes of the other shuffle discriminators that have finished  $(date '+%F %H:%M')"
+for n in cnn_k4_c64 cnn_k6_c256 cnn_k4_c256 cnn_k3_c64_anywin; do
+  if finished $D/$n; then
+    echo "probe of $n"
+    $PYTHON -m shuffle_pretrain.probe --ckpt $D/$n/model.pt --out $P/shuffle_${n#cnn_} > logs/probe_shuffle_${n#cnn_}.log 2>&1 || echo "FAILED probe of $n"
+  else
+    echo "$n has not finished: no probe"
+  fi
+done
+$PYTHON -m shuffle_pretrain.probe compare $(ls -d $P/*/ | tr '\n' ' ') || echo "FAILED probe compare"
+bash scripts/report.sh
 echo "== done  $(date '+%F %H:%M')"
