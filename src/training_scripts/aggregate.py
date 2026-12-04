@@ -23,10 +23,14 @@ def run_row(folder: Path) -> dict:
                          else f"k{j(c['k'])} w{j(c['wins'])} o{j(c['overlap'])} de{c['de']}"),
            "encoder": (f"L{c['layers']} H{c['heads']} ffn{c['ffn_mult']} {c['pe']}" if c["model"] in ("transformer", "cnn")
                        else ""),
+           "shuffle": f"k{c['shuffle_k']} cell {c.get('shuffle_cell') or 'all'}" if c.get("shuffle_k") else "",
            "precision": first.get("precision", ""), "n_datasets": len(s), "complete": len(s) == N_DEV_DATASETS,
            "seeds": len([col for col in s.columns if re.fullmatch(r"MCC_s\d+", col)]),
            "MCC_all": t.loc["all", "MCC"], **{f"MCC {b}": t.loc[b, "MCC"] for b, _, _ in BANDS},
            "seed_std": t.loc["all", "seed_std"]}
+    if c.get("shuffle_k"):                               # mean over the JSONs of the fraction of bases the shuffle changed
+        ch = [json.loads(f.read_text()).get("shuffle", {}).get("changed_frac") for f in folder.glob("*__s*.json")]
+        row["bases_changed"] = sum(x for x in ch if x is not None) / max(1, sum(x is not None for x in ch))
     for name in EXTRA:
         hit = s[s.dataset == name]
         row[f"MCC {name}"] = hit.MCC_mean.iloc[0] if len(hit) else float("nan")

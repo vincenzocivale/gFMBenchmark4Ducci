@@ -18,6 +18,7 @@ from .data import N_DEV_DATASETS, SPLIT_NPZ, list_datasets, load_split, sha256_f
 from kmerbench.models import registry
 from kmerbench.models import cnn
 from kmerbench.models.slkt import channels, featurize, fit_standardizer, get_batch, to_device_if_fits
+from kmerbench.shuffle import shuffle_dataset
 from .report import length_band, mcc_table
 
 
@@ -108,7 +109,8 @@ def predict(model, feats, y, idx, a, dev):
 def default_out(a):
     j = lambda v: "-".join(map(str, dict.fromkeys(v)))          # one value if all channels share it
     front = f"_k{j(a.k)}_w{j(a.wins)}_o{j(a.overlap)}" if registry()[a.model].INPUT == "slkt" else ""
-    return f"results/val_{a.model}{front}_de{a.de}" + registry()[a.model].tag(a) + ("" if a.bf16 else "_fp32")
+    shuf = f"_shufk{a.shuffle_k}" + (f"c{a.shuffle_cell}" if a.shuffle_cell else "") if a.shuffle_k else ""   # docs/shuffle.md
+    return f"results/val_{a.model}{front}_de{a.de}" + registry()[a.model].tag(a) + shuf + ("" if a.bf16 else "_fp32")
 
 
 def train_one(name, seed, a, chans, data, dev):
@@ -176,10 +178,17 @@ def run_val(a):
         print(f"[{step}/{len(names)}] {name}", flush=True)
         if todo:
             seqs, y, n_classes, fit_idx, val_idx = load_split(name, a.data_root)
+            shuf = None
+            if a.shuffle_k:                              # shuffle control: fit and validation rows, one fixed shuffle each
+                seqs, shuf = shuffle_dataset(seqs, a.shuffle_k, a.shuffle_cell, a.shuffle_seed, name)
+                print(f"  shuffle k{a.shuffle_k} cell {a.shuffle_cell or 'all'}: {shuf['changed_frac']:.3f} of the bases "
+                      f"changed, {shuf['unchanged_seqs']:.3f} of the sequences unchanged", flush=True)
             feats, stats = prepare(registry()[a.model], seqs, chans, fit_idx, dev)
             data = (seqs, y, n_classes, fit_idx, val_idx, feats, stats)
             for s in todo:
                 r = train_one(name, s, a, chans, data, dev)
+                if shuf:
+                    r["shuffle"] = shuf
                 tmp = files[s].with_suffix(".tmp"); tmp.write_text(json.dumps(r, indent=1)); tmp.replace(files[s])
                 print(f"  seed {s}: val MCC {r['val_MCC']:.3f}, best epoch {r['best_epoch']}, {r['seconds']}s", flush=True)
             del feats, data

@@ -1,0 +1,16 @@
+# Shuffle ceilings (docs/shuffle.md): the CNN x8 baseline trained and validated on shuffles that keep the 3-mer
+# counts of cells of 64 bp. Its validation MCC is the most that composition at this (k, cell) can give.
+model: cnn
+cnn_block: simple
+pool_stages: 3
+conv_kernel: 15
+de: 128
+layers: 2
+heads: 4
+ffn_mult: 4
+pe: rope
+seeds: [42]
+micro_bs: 128
+shuffle_k: 3
+shuffle_cell: 64
+out: results/ceilings/cnn_k3_c64

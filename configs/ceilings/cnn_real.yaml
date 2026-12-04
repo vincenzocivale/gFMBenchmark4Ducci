@@ -1,0 +1,13 @@
+# Shuffle ceilings (docs/shuffle.md): the CNN x8 baseline on the real sequences, one seed. Reference of every ceiling.
+model: cnn
+cnn_block: simple
+pool_stages: 3
+conv_kernel: 15
+de: 128
+layers: 2
+heads: 4
+ffn_mult: 4
+pe: rope
+seeds: [42]
+micro_bs: 128
+out: results/ceilings/cnn_real

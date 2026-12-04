@@ -53,6 +53,12 @@ def build_parser():
                         "residual pointwise conv, avgpool, channels growing from width/4 to width)")
     g.add_argument("--cnn-width", type=int, help="stem channels (ntv3: last stage); default de, projected to de otherwise")
     g.add_argument("--stage-blocks", type=int, default=1, help="conv blocks per stage, before each pooling")
+    g = r.add_argument_group("shuffle control (docs/shuffle.md): train and validate on k-mer-preserving shuffles of the sequences")
+    g.add_argument("--shuffle-k", type=int, default=0,
+                   help="replace every sequence by an exact shuffle that keeps its k-mer counts (0 = real sequences)")
+    g.add_argument("--shuffle-cell", type=int, default=0,
+                   help="shuffle inside consecutive cells of this many bp (0 = the whole sequence at once)")
+    g.add_argument("--shuffle-seed", type=int, default=0, help="seed of the shuffles (one fixed shuffle per row)")
     g = r.add_argument_group("training")
     g.add_argument("--epochs", type=int, default=100)
     g.add_argument("--patience", type=int, default=10)
