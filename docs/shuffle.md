@@ -54,3 +54,61 @@ python scripts/ceiling_table.py                   # per-dataset table: real, cei
 
 Limits: one fixed shuffle per row (fresh shuffles every epoch would act as augmentation and could raise the ceiling
 estimate); one seed; the ceiling is as good as the CNN is.
+
+## Shuffle discrimination on the genome (phase 1b)
+
+Question: is there structure in real DNA, beyond the k-mer counts of a cell, that a network can find? It is the gate of
+the pretraining idea: if a network cannot tell real cells from shuffled ones, there is nothing to pretrain on.
+
+Package `src/shuffle_pretrain/`. Data: hg38 (UCSC, soft-masked) as arrays, `python -m shuffle_pretrain genome --fasta
+data/genome/hg38.fa.gz --out data/genome/hg38`. Training windows from every chromosome except chr8 (validation) and chr9
+(test, never read). A window is 1024 bp; every cell of `--cell` bp is replaced with probability 0.5 by a shuffle that
+keeps its k-mer counts; the model gives one logit per cell (real / shuffled). `--max-repeat 0` uses only windows without
+soft-masked bases (repeats are the easy shortcut), `1` any window.
+
+Models (`--model`), all on the same task:
+
+| model | what it can use |
+|---|---|
+| `kmer-linear` | counts of the longer words ((k+1)-mers up to `--jmax`) inside the cell, linearly |
+| `kmer-bag` | the same words, non-linearly (a learned vector per word, summed, MLP); no positions |
+| `cnn-cell` | the network (CNN stem + encoder) on each cell alone: words and their arrangement inside the cell |
+| `cnn` | the network on the whole window: the cell and its context |
+
+Reading: `kmer-linear` is what needs no network. `kmer-bag` minus `kmer-linear` = interactions between words.
+`cnn-cell` minus `kmer-bag` = arrangement inside the cell. `cnn` minus `cnn-cell` = context. Gate: `cnn` clearly above
+0.5 and above the word controls on repeat-free windows.
+
+```bash
+bash scripts/run_discriminator.sh        # five (k, cell) settings x cnn, cnn-cell, kmer-linear
+bash scripts/run_discriminator_bag.sh    # the same settings with kmer-bag
+python -m shuffle_pretrain table results/discriminator
+python -m shuffle_pretrain.annotate analyse --scores results/discriminator/cnn_k3_c64/val_scores.npz \
+    --annot data/genome/annot/annot_blocks.npz --out results/discriminator/cnn_k3_c64/annotation   # AUROC by annotation
+```
+
+`annotate build` made `data/genome/annot/annot_blocks.npz` from GENCODE 50, the ENCODE cCRE registry V4 and UCSC
+phastCons 100-way elements (`data/genome/annot/SOURCES.md` on ekko): bases of every 64 bp block covered by coding
+sequence, UTR, non-coding exons, introns, promoters, cCRE classes, conserved elements.
+
+## Twin comparison (phase 3, first small version)
+
+Question: does shuffle discrimination, used as a pretraining objective, give an encoder that helps downstream, more than
+the usual masked objective at the same cost?
+
+- `--model mlm` is the masked twin: same network, windows, batch, steps and learning rate; no shuffle; 30% of the
+  8 bp tokens have their bases hidden and predicted.
+- A checkpoint (`model.pt`) holds the network under the keys `net.*`.
+- Frozen probes: `python -m shuffle_pretrain.probe --ckpt model.pt --out results/probes/<name>` (or `--random-init`):
+  per dataset and per layer, a logistic regression on 6-mer frequencies, on the embedding, and on both; the gain of
+  "both" over "6-mer" is the incremental utility of the k-mer DNA paper, here with a linear probe on the validation rows.
+  `python -m shuffle_pretrain.probe compare DIR...` puts several encoders in one table.
+- Fine-tuning: `python -m training_scripts val --config configs/finetune/<cfg>.yaml` (`--init-from model.pt` loads the
+  pretrained network into the `cnn` model, 4-layer encoder; the head is new). `--fit-rows N` trains on N labels.
+
+```bash
+bash scripts/run_twin_eval.sh    # waits for cnn_k3_c64 and mlm_r30, then probes, fine-tuning, few labels
+```
+
+The first version is small on purpose (1 M parameters, 50k steps, one seed): it says whether the direction is alive,
+not how large the effect is.
