@@ -60,7 +60,7 @@ def table(root):
         print(f"no run in {root}")
         return
     cols = list(rows[0])
-    cell = lambda v: f"{v:.4f}" if isinstance(v, float) else str(v)
+    cell = lambda v: ("NA" if v != v else f"{v:.4f}") if isinstance(v, float) else str(v)   # "nan" in a log reads as an error to watch
     lines = ["| " + " | ".join(cols) + " |", "|" + "---|" * len(cols)] + ["| " + " | ".join(cell(r[c]) for c in cols) + " |" for r in rows]
     Path(root, "table.md").write_text(
         "# Shuffle discrimination on hg38\n\nValidation AUROC (chr8) of shuffled vs real cells; `no_repeat`: cells without "

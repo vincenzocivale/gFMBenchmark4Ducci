@@ -91,8 +91,9 @@ def run(a):
             row = {"step": step, "train_loss": float(np.mean(running)), **m, "minutes": round((time.time() - t0) / 60, 1)}
             running = []
             history.append(row)
-            print(f"step {step}/{a.steps} loss {row['train_loss']:.4f} val_auc {m['val_auc']:.4f} "
-                  f"no_repeat {m['val_auc_no_repeat']:.4f} acc {m['val_acc']:.4f} ({row['minutes']} min)", flush=True)
+            f4 = lambda v: "NA" if v != v else f"{v:.4f}"                          # never print "nan": watch reads it as an error
+            print(f"step {step}/{a.steps} loss {row['train_loss']:.4f} val_auc {f4(m['val_auc'])} "
+                  f"no_repeat {f4(m['val_auc_no_repeat'])} acc {m['val_acc']:.4f} ({row['minutes']} min)", flush=True)
             if m["val_auc"] > best:
                 best = m["val_auc"]
                 torch.save({"model": model.state_dict(), "config": cfg, "step": step}, out / "model.pt")
@@ -104,5 +105,4 @@ def run(a):
             break
     final = max(history, key=lambda r: r["val_auc"])
     (out / "metrics.json").write_text(json.dumps({"config": cfg, "n_params": n_params, "history": history, "final": final}, indent=1))
-    print(f"{out}: best val_auc {final['val_auc']:.4f} (no repeat {final['val_auc_no_repeat']:.4f}) at step {final['step']}, "
-          f"{n_params} parameters", flush=True)
+    print(f"{out}: best val_auc {final['val_auc']:.4f} at step {final['step']}, {n_params} parameters", flush=True)
