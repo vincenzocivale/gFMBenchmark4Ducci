@@ -5,6 +5,8 @@ linear head and are averaged inside each cell. It sees the whole window, so the 
 CellOnly: the same network run on every cell by itself (no context): what the inside of a cell gives a network.
 MLM: the masked twin, same network and same windows without any shuffle: a fraction of the 8 bp tokens has its bases
 hidden and the state of a hidden token predicts them. The comparison objective for the pretraining (docs/shuffle.md).
+MLMBase: the usual masked objective at nucleotide resolution: single bases are hidden and predicted one by one. The
+network is the same; a small U-shaped decoder (used only here) brings the token states back to one state per base.
 Every pretrained model keeps the network in the attribute `net` (a kmerbench CNN: stem + encoder).
 KmerLinear: the "longer words" control, a linear model on the counts of the j-mers (j = jmin..jmax) inside the cell and
 nothing else. A shuffle that keeps k-mers changes the counts of longer words; whatever this model reaches needs no network.
@@ -12,6 +14,7 @@ KmerBag: the same words through a learned vector per word, a sum over the cell a
 """
 import torch
 import torch.nn as nn
+import torch.nn.functional as F
 
 from kmerbench.models import cnn
 
@@ -93,9 +96,57 @@ class MLM(nn.Module):
         self.span = self.net.factor                                  # bases per token
         self.mlm_head = nn.Linear(de, self.span * 4)
 
+    def hide_shape(self, ids):
+        return len(ids), ids.shape[1] // self.span                  # one decision per token
+
     def forward(self, ids, hide):
         # ids (B, L) values 0..3, hide (B, L / span) bool: tokens whose bases are hidden → logits (B, T, span, 4)
         x = ids.masked_fill(hide.repeat_interleave(self.span, 1), -1)            # -1 = zero vector, as N
         b = {"ids": x, "length": torch.full((len(ids),), ids.shape[1], device=ids.device)}
         h = self.net.encoder.states(*self.net.tokens(b))[:, 1:]
         return self.mlm_head(h).view(len(ids), -1, self.span, 4)
+
+    def masked_loss(self, ids, hide):
+        # → cross-entropy and accuracy on the hidden bases
+        logits = self(ids, hide)[hide].float().reshape(-1, 4)
+        target = ids.view(len(ids), -1, self.span)[hide].reshape(-1)
+        return F.cross_entropy(logits, target), (logits.argmax(-1) == target).float().mean()
+
+
+class MLMBase(nn.Module):
+    # hide (B, L): single bases. The stem is run step by step to keep its feature maps at every resolution (the skips);
+    # the decoder upsamples the token states and merges them with the skips. A hidden base is a zero vector at the input,
+    # so a skip at its position only carries what the convolutions read from its neighbours.
+    def __init__(self, cell, de=128, **kw):
+        super().__init__()
+        self.net = Discriminator(cell, de=de, **kw).net
+        stages = len(self.net.stages)
+        self.up = nn.ModuleList([nn.Conv1d(2 * de, de, 5, padding=2) for _ in range(stages)])
+        self.up_norm = nn.ModuleList([cnn.ChannelNorm(de) for _ in range(stages)])
+        self.base_head = nn.Linear(de, 4)
+
+    def hide_shape(self, ids):
+        return tuple(ids.shape)                                      # one decision per base
+
+    def forward(self, ids, hide):
+        # ids (B, L) values 0..3 (L a multiple of the token size, no padding) → logits (B, L, 4)
+        net, x = self.net, ids.masked_fill(hide, -1)
+        x = (F.one_hot(x.clamp(min=0), 4).float() * (x >= 0)[..., None]).transpose(1, 2)        # (B, 4, L)
+        m = torch.ones(len(ids), 1, ids.shape[1], device=ids.device)
+        x = F.gelu(net.first(x)) * m
+        skips = []
+        for stage in net.stages:
+            for blk in stage:
+                x = blk(x, m)
+            skips.append(x)
+            x, m = net.downsample(x, m)
+        pos = (torch.arange(x.shape[2], device=x.device) * net.factor + net.factor / 2).float().expand(len(x), -1)
+        y = net.encoder.states(net.proj(x.transpose(1, 2)), pos, m[:, 0] > 0)[:, 1:].transpose(1, 2)   # (B, de, T)
+        for conv, norm, skip in zip(self.up, self.up_norm, reversed(skips)):
+            y = F.interpolate(y, size=skip.shape[2], mode="nearest")
+            y = F.gelu(norm(conv(torch.cat([y, skip], 1))))
+        return self.base_head(y.transpose(1, 2))
+
+    def masked_loss(self, ids, hide):
+        logits, target = self(ids, hide)[hide].float(), ids[hide]
+        return F.cross_entropy(logits, target), (logits.argmax(-1) == target).float().mean()

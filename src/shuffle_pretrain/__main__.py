@@ -16,12 +16,14 @@ def parser():
     t = sub.add_parser("train", help="train a discriminator (or the longer-words control) on shuffled cells")
     t.add_argument("--genome-dir", default="data/genome/hg38")
     t.add_argument("--out", required=True)
-    t.add_argument("--model", default="cnn", choices=["cnn", "cnn-cell", "kmer-linear", "kmer-bag", "mlm"],
+    t.add_argument("--model", default="cnn", choices=["cnn", "cnn-cell", "kmer-linear", "kmer-bag", "mlm", "mlm-base"],
                    help="cnn: the network on the whole window; cnn-cell: the same network on each cell alone (no context); "
                         "kmer-linear: linear model on the counts of longer words inside the cell; kmer-bag: a learned vector per "
                         "longer word, summed over the cell, then an MLP (non-linear, no positions); mlm: the masked twin "
-                        "(same network and windows, no shuffle, hidden tokens predicted)")
-    t.add_argument("--mask-rate", type=float, default=0.3, help="mlm: fraction of the 8 bp tokens whose bases are hidden")
+                        "(same network and windows, no shuffle, hidden tokens predicted); mlm-base: the usual masked objective, "
+                        "single bases hidden and predicted through a U-shaped decoder")
+    t.add_argument("--mask-rate", type=float, default=0.3,
+                   help="mlm: fraction of the 8 bp tokens whose bases are hidden; mlm-base: fraction of the bases (use 0.15)")
     t.add_argument("--k", type=int, default=3, help="the shuffle keeps the k-mer counts of every cell")
     t.add_argument("--cell", type=int, default=64, help="cell width in bp (a multiple of 64)")
     t.add_argument("--length", type=int, default=1024, help="window length in bp (a multiple of the cell)")
@@ -61,7 +63,7 @@ def table(root):
         rows.append({"run": f.parent.name, "model": c["model"], "k": c["k"], "cell": c["cell"], "max_repeat": c["max_repeat"],
                      "finished": "final" in m, "step": r.get("step"), "val_auc": r.get("val_auc", miss),
                      "val_auc_no_repeat": r.get("val_auc_no_repeat", miss), "val_auc_repeat": r.get("val_auc_repeat", miss),
-                     "mlm_val_acc": r.get("val_acc", miss) if c["model"] == "mlm" else miss, "n_params": m.get("n_params")})
+                     "mlm_val_acc": r.get("val_acc", miss) if c["model"].startswith("mlm") else miss, "n_params": m.get("n_params")})
     if not rows:
         print(f"no run in {root}")
         return

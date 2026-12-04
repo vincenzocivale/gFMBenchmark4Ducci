@@ -1,11 +1,13 @@
 """Pretraining on genome windows (docs/shuffle.md, phase 1b and 3).
 
-python -m shuffle_pretrain train --model cnn|cnn-cell|kmer-linear|kmer-bag|mlm --k 3 --cell 64 --out results/discriminator/<name> ...
+python -m shuffle_pretrain train --model cnn|cnn-cell|kmer-linear|kmer-bag|mlm|mlm-base --k 3 --cell 64 --out results/discriminator/<name> ...
 - cnn, cnn-cell, kmer-linear, kmer-bag: shuffle discrimination. Cells of the window are replaced by exact k-mer-preserving
   shuffles with probability --p-shuffle; binary cross-entropy per cell (real / shuffled). Validation: AUROC of shuffled
   vs real cells, also on the cells without soft-masked bases and on the mostly soft-masked ones.
 - mlm: the masked twin on the same windows, no shuffle: --mask-rate of the 8 bp tokens are hidden and their bases
   predicted (cross-entropy on the hidden bases). Validation: loss and accuracy on hidden bases, with a fixed mask.
+- mlm-base: the usual masked objective: --mask-rate of the single bases are hidden and predicted one by one, through a
+  small U-shaped decoder on top of the same network (the decoder is not part of what is evaluated afterwards).
 Training windows come from TRAIN_CHROMS, the fixed validation windows from VAL_CHROMS (genome.py); TEST_CHROMS is never
 read. Output folder: metrics.json (config, history, final), model.pt (the best validation state: state dict, config,
 step; the network is under the keys `net.*`), and for the discrimination models val_scores.npz (logit and label of
@@ -23,7 +25,7 @@ from sklearn.metrics import roc_auc_score
 
 from .data import Stream, Windows
 from .genome import TRAIN_CHROMS, VAL_CHROMS
-from .models import MLM, CellOnly, Discriminator, KmerBag, KmerLinear
+from .models import MLM, CellOnly, Discriminator, KmerBag, KmerLinear, MLMBase
 
 NA = lambda v: "NA" if v != v else f"{v:.4f}"                    # never print "nan": watch reads it as an error
 
@@ -36,6 +38,8 @@ def build_model(a):
         return CellOnly(a.cell, **kw)
     if a.model == "mlm":
         return MLM(a.cell, **kw)
+    if a.model == "mlm-base":
+        return MLMBase(a.cell, **kw)
     if a.model == "kmer-bag":
         return KmerBag(a.cell, a.k + 1, a.jmax)
     return KmerLinear(a.cell, a.k + 1, a.jmax)
@@ -46,9 +50,11 @@ def auc(y, z):
 
 
 def mlm_loss(model, ids, hide):
-    logits = model(ids, hide)[hide].float().reshape(-1, 4)
-    target = ids.view(len(ids), -1, model.span)[hide].reshape(-1)
-    return F.cross_entropy(logits, target), (logits.argmax(-1) == target).float().mean()
+    return model.masked_loss(ids, hide)
+
+
+def is_mlm(a):
+    return a.model in ("mlm", "mlm-base")
 
 
 @torch.no_grad()
@@ -60,14 +66,14 @@ def evaluate(model, val, dev, bf16, a):
     for i in range(0, len(val["ids"]), 512):
         ids = torch.from_numpy(val["ids"][i:i + 512]).to(dev).long()
         with torch.autocast("cuda", torch.bfloat16, enabled=bf16):
-            if a.model == "mlm":
-                hide = (torch.rand(len(ids), ids.shape[1] // model.span, generator=gen) < a.mask_rate).to(dev)
+            if is_mlm(a):
+                hide = (torch.rand(model.hide_shape(ids), generator=gen) < a.mask_rate).to(dev)
                 loss, acc = mlm_loss(model, ids, hide)
                 losses.append(loss.item())
                 accs.append(acc.item())
             else:
                 out.append(model(ids).float().cpu())
-    if a.model == "mlm":
+    if is_mlm(a):
         m = {"val_loss": float(np.mean(losses)), "val_acc": float(np.mean(accs))}
         return None, m, -m["val_loss"]
     z = torch.cat(out).numpy()
@@ -85,7 +91,7 @@ def run(a):
         return
     out.mkdir(parents=True, exist_ok=True)
     dev = "cuda" if torch.cuda.is_available() else "cpu"
-    mlm = a.model == "mlm"
+    mlm = is_mlm(a)
     bf16 = a.bf16 and dev == "cuda" and not a.model.startswith("kmer-")
     torch.manual_seed(a.seed)
     kw = dict(length=a.length, k=a.k, cell=a.cell, p_shuffle=0.0 if mlm else a.p_shuffle, max_repeat=a.max_repeat)
@@ -107,7 +113,7 @@ def run(a):
         ids = b["ids"].to(dev).long()
         with torch.autocast("cuda", torch.bfloat16, enabled=bf16):
             if mlm:
-                hide = torch.rand(len(ids), ids.shape[1] // model.span, device=dev) < a.mask_rate
+                hide = torch.rand(model.hide_shape(ids), device=dev) < a.mask_rate
                 loss, _ = mlm_loss(model, ids, hide)
             else:
                 loss = F.binary_cross_entropy_with_logits(model(ids).float(), b["labels"].to(dev))

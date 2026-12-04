@@ -111,14 +111,14 @@ def test_train_cli_runs_and_is_resumable(tmp_path, capsys):
             "--bs", "8", "--workers", "0", "--warmup", "2"]
     small = ["--de", "32", "--layers", "1", "--heads", "2"]
     for model, extra in (("kmer-linear", ["--jmax", "5", "--lr", "0.01"]), ("kmer-bag", ["--jmax", "5"]), ("cnn", small), ("cnn-cell", small),
-                         ("mlm", small)):
+                         ("mlm", small), ("mlm-base", small + ["--mask-rate", "0.15"])):
         out = tmp_path / "runs" / model
         main(args + ["--model", model, "--out", str(out)] + extra)
         m = json.loads((out / "metrics.json").read_text())
         assert m["final"]["step"] in (2, 4) and len(m["history"]) == 2 and (out / "model.pt").exists()
         ck = torch.load(out / "model.pt", weights_only=False)
         assert ck["config"]["model"] == model and (model.startswith("kmer-") or any(k.startswith("net.") or k.startswith("d.net.") for k in ck["model"]))
-        if model == "mlm":
+        if model.startswith("mlm"):
             assert 0.0 < m["final"]["val_acc"] < 1.0 and not (out / "val_scores.npz").exists()
             continue
         s = np.load(out / "val_scores.npz")
@@ -147,3 +147,25 @@ def test_mlm_hides_tokens_and_predicts_their_bases():
     assert not torch.allclose(out[:, 5], m(seen, hide)[:, 5], atol=1e-5)
     loss, acc = mlm_loss(m, ids, hide)
     assert loss.item() > 0 and 0 <= acc.item() <= 1
+
+
+def test_mlm_base_predicts_single_bases_without_seeing_them():
+    from shuffle_pretrain.models import MLMBase, Discriminator
+    torch.manual_seed(0)
+    m = MLMBase(cell=64, de=32, layers=1, heads=2).eval()
+    ids = torch.randint(0, 4, (2, 256))
+    hide = torch.zeros(2, 256, dtype=torch.bool)
+    hide[:, 100] = True
+    out = m(ids, hide)
+    assert out.shape == (2, 256, 4) and m.hide_shape(ids) == (2, 256)
+    other = ids.clone()
+    other[:, 100] = (other[:, 100] + 1) % 4                              # the hidden base itself: must not matter anywhere
+    assert torch.allclose(out, m(other, hide), atol=1e-5)
+    seen = ids.clone()
+    seen[:, 101] = (seen[:, 101] + 1) % 4                                # its neighbour: must matter
+    assert not torch.allclose(out[:, 100], m(seen, hide)[:, 100], atol=1e-5)
+    loss, acc = m.masked_loss(ids, hide)
+    loss.backward()
+    assert loss.item() > 0 and 0 <= acc.item() <= 1 and m.up[0].weight.grad is not None
+    d = Discriminator(cell=64, de=32, layers=1, heads=2)
+    assert set(m.net.state_dict()) == set(d.net.state_dict())           # the evaluated network is the same CNN
