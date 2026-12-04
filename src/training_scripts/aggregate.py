@@ -26,6 +26,7 @@ def run_row(folder: Path) -> dict:
                        else ""),
            "init": Path(c["init_from"]).parent.name if c.get("init_from") else "",
            "shuffle": f"k{c['shuffle_k']} cell {c.get('shuffle_cell') or 'all'}" if c.get("shuffle_k") else "",
+           "fit_rows": c.get("fit_rows") or "",
            "precision": first.get("precision", ""), "n_datasets": len(s), "complete": len(s) == N_DEV_DATASETS,
            "seeds": len([col for col in s.columns if re.fullmatch(r"MCC_s\d+", col)]),
            "MCC_all": t.loc["all", "MCC"], **{f"MCC {b}": t.loc[b, "MCC"] for b, _, _ in BANDS},
