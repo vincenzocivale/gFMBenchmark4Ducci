@@ -29,6 +29,11 @@ A=data/genome/annot/annot_blocks.npz
   else echo "no result yet"; fi
   echo; echo "## 4. Twin comparison (R9a): frozen probes over 6-mer features"; echo
   if ls results/probes/*/probe.csv >/dev/null 2>&1; then $PY -m shuffle_pretrain.probe compare results/probes/*/ 2>/dev/null; else echo "no finished probe run yet"; fi
+  if ls results/probes/*/*.json >/dev/null 2>&1; then
+    echo; echo "### Every encoder with results, on the datasets all of them have done (per layer, then by benchmark category)"; echo; echo '```'
+    $PY scripts/probe_interim.py results/probes 2>&1
+    echo '```'
+  fi
   echo; echo "## 5. Twin comparison: fine-tuning, all labels"; echo
   if ls results/finetune/cnn_L4_random/*__s*.json >/dev/null 2>&1; then
     $PY scripts/compare_runs.py results/finetune/cnn_L4_random $(ls -d results/finetune/*/ | grep -v cnn_L4_random) --out results/finetune 2>&1
