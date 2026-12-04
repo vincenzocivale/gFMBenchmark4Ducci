@@ -28,7 +28,7 @@ from kmerbench.models import cnn
 from training_scripts.data import list_datasets, load_split
 
 K = 6
-LAMBDAS = (1e-3, 1e-2, 1e-1, 1.0, 10.0)        # ridge penalty = lambda * rows * I, features standardised
+LAMBDAS = (1e-5, 1e-4, 1e-3, 1e-2, 1e-1, 1.0, 10.0, 100.0, 1000.0)   # ridge penalty = lambda * rows * I, features standardised
 CV_ROWS, FOLDS, CHUNK = 20000, 3, 8192
 BASES_PER_BATCH = 262144                      # embedding batch: at most this many bases (and 1024 sequences)
 
