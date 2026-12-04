@@ -232,6 +232,10 @@ def run(a):
 
 
 def compare(dirs):
+    skipped = [d for d in dirs if not (Path(d) / "probe.csv").exists()]            # a probe still running: left out
+    dirs = [d for d in dirs if d not in skipped]
+    if not dirs:
+        return "no finished probe run\n"
     dfs = {d: pd.read_csv(Path(d) / "probe.csv", na_values=["NA"]).set_index("dataset") for d in dirs}
     common = sorted(set.intersection(*(set(df.index) for df in dfs.values())))
     layers = sorted(set().union(*(layers_of(df) for df in dfs.values())))
@@ -241,6 +245,8 @@ def compare(dirs):
         df = df.loc[common]
         cells = [num((df[f"mcc_cat_L{l}"] - df.mcc_6mer).mean()) if f"mcc_cat_L{l}" in df else "NA" for l in layers]
         lines.append(f"| {Path(d).resolve().name} | " + " | ".join(cells) + " |")
+    if skipped:
+        lines += ["", "Not finished, left out: " + ", ".join(Path(d).resolve().name for d in skipped)]
     text = "\n".join(lines) + "\n"
     (Path(dirs[0]).resolve().parent / "compare.md").write_text(text)
     return text
