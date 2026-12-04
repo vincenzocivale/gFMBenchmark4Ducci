@@ -1,0 +1,14 @@
+# Fine-tuning from a pretrained checkpoint vs random initialisation, same CNN (docs/shuffle.md): the nucleotide-resolution discriminator, k3 / 64 bp cells.
+model: cnn
+cnn_block: simple
+pool_stages: 3
+conv_kernel: 15
+de: 128
+layers: 4
+heads: 4
+ffn_mult: 4
+pe: rope
+seeds: [42]
+micro_bs: 128
+init_from: results/discriminator/cnn-base_k3_c64/model.pt
+out: results/finetune/cnn_L4_shuffle_base_k3_c64

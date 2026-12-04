@@ -75,6 +75,12 @@ Models (`--model`), all on the same task:
 | `cnn-cell` | the network (CNN stem + encoder) on each cell alone: words and their arrangement inside the cell |
 | `cnn` | the network on the whole window: the cell and its context |
 
+`cnn-base` is the discriminator at nucleotide resolution: the same network plus a small U-shaped decoder (upsampling with
+skip connections from the stem), one logit per base. On cells it is the same task as `cnn` (the cell's logit is the mean of
+its bases). With `--segments LO HI` there are no cells: real stretches and shuffled segments of LO to HI bp alternate, the
+labels are per base (1 from the first to the last base the shuffle changed) and the validation AUROC is per base. `mlm-base`
+is the masked objective through the same decoder. In both, only the network without the decoder (`net`) is evaluated afterwards.
+
 Reading: `kmer-linear` is what needs no network. `kmer-bag` minus `kmer-linear` = interactions between words.
 `cnn-cell` minus `kmer-bag` = arrangement inside the cell. `cnn` minus `cnn-cell` = context. Gate: `cnn` clearly above
 0.5 and above the word controls on repeat-free windows.
@@ -119,6 +125,8 @@ the usual masked objective at the same cost?
 
 ```bash
 bash scripts/run_twin_eval.sh    # waits for cnn_k3_c64 and mlm_r30, then probes, fine-tuning, few labels
+bash scripts/run_mlm_base.sh     # the nucleotide-level masked comparator: train, probe, fine-tuning after the others
+bash scripts/run_base_decoder.sh # the nucleotide-resolution discriminator (cells and free segments): train, probe, fine-tuning
 ```
 
 The first version is small on purpose (1 M parameters, 50k steps, one seed): it says whether the direction is alive,
