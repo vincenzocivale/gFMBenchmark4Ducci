@@ -7,6 +7,10 @@ windows of the channel. Development on the 57 classification datasets of the DNA
 under [docs/param_optim_protocol.md](docs/param_optim_protocol.md): frozen train/validation split, 3 seeds, validation MCC only,
 every parameter (k, windows, overlap included) chosen on validation; claims on an external cohort.
 
+Branch `mission/shuffle-two-stream`: a second line of work in parallel (exact k-mer-preserving shuffles, shuffle ceilings,
+two-stream model, shuffle discrimination as pretraining). Everything about it is in [docs/shuffle.md](docs/shuffle.md);
+it adds files and options and leaves the SLKT search as it is.
+
 ## Layout
 
 ```

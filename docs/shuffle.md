@@ -100,11 +100,18 @@ the usual masked objective at the same cost?
   8 bp tokens have their bases hidden and predicted.
 - A checkpoint (`model.pt`) holds the network under the keys `net.*`.
 - Frozen probes: `python -m shuffle_pretrain.probe --ckpt model.pt --out results/probes/<name>` (or `--random-init`):
-  per dataset and per layer, a logistic regression on 6-mer frequencies, on the embedding, and on both; the gain of
-  "both" over "6-mer" is the incremental utility of the k-mer DNA paper, here with a linear probe on the validation rows.
-  `python -m shuffle_pretrain.probe compare DIR...` puts several encoders in one table.
+  per dataset and per layer (0 = stem tokens, l = after encoder block l, mean over the tokens), a ridge classifier on
+  6-mer frequencies, on the embedding, and on both. The ridge classifier is least squares on the one-hot labels with an
+  L2 penalty, solved in closed form; the penalty is chosen per feature set by 3-fold cross-validation inside the fit
+  rows, never on the validation rows. The gain of "both" over "6-mer" is the incremental utility of the k-mer DNA paper,
+  here with a linear probe and the validation rows. `python -m shuffle_pretrain.probe compare DIR...` puts several
+  encoders in one table. `probe.md` lists the chosen penalties: many at an end of the grid means the grid must be widened.
 - Fine-tuning: `python -m training_scripts val --config configs/finetune/<cfg>.yaml` (`--init-from model.pt` loads the
-  pretrained network into the `cnn` model, 4-layer encoder; the head is new). `--fit-rows N` trains on N labels.
+  pretrained network into the `cnn` model, 4-layer encoder; the head is new). `--fit-rows N` trains on N labels
+  (a fixed stratified subsample per dataset, the same for every model).
+- Stuck runs: the CNN + RoPE model sometimes stays at validation MCC 0 for a whole run (seen on EMP/Yeast_H3K79me3,
+  seed 42). Such a run is not a result. `scripts/ceiling_table.py` and `scripts/compare_runs.py` leave it out and count
+  it; `scripts/rerun_stuck.sh <results folder>` reruns it with seed 43 once the job that owns the folder has finished.
 
 ```bash
 bash scripts/run_twin_eval.sh    # waits for cnn_k3_c64 and mlm_r30, then probes, fine-tuning, few labels
@@ -112,3 +119,24 @@ bash scripts/run_twin_eval.sh    # waits for cnn_k3_c64 and mlm_r30, then probes
 
 The first version is small on purpose (1 M parameters, 50k steps, one seed): it says whether the direction is alive,
 not how large the effect is.
+
+## Reading the state and the results
+
+```bash
+bash scripts/status.sh                                             # what runs, how far, failures, GPU
+PYTHON=~/envs/kmer-attention/bin/python bash scripts/report.sh     # every table, finished or not, in results/REPORT.md
+python scripts/compare_runs.py RUN1 RUN2 ...                       # run folders side by side on their common datasets
+```
+
+Scripts and what they produce:
+
+| script | runs | output |
+|---|---|---|
+| `run_ceilings.sh` | CNN on real sequences and on 8 shuffles | `results/ceilings/cnn_*`, `ceilings.md`, `ceilings.csv` |
+| `run_ceilings_slkt.sh` | six SLKT models matched to the shuffles | `results/ceilings/slkt_*` (columns `slkt_matched`, `learn_gap`) |
+| `run_twostream.sh` | the two-stream model, two configs | `results/twostream/` |
+| `run_discriminator.sh`, `run_discriminator_bag.sh` | shuffle discrimination and its controls on hg38 | `results/discriminator/`, `table.md` |
+| `run_twin_eval.sh` | probes, fine-tuning, few labels for random / shuffle / masked | `results/probes/`, `results/finetune/`, `results/fewlabels/` |
+| `rerun_stuck.sh` | seed 43 for the runs stuck at MCC 0 | extra `*__s43.json` next to the stuck ones |
+
+Everything is resumable: a script skips what is finished. One seed everywhere so far: every number is provisional.
