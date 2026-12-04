@@ -20,8 +20,9 @@ def run_row(folder: Path) -> dict:
     j = lambda v: "-".join(map(str, v))
     row = {"run": folder.name, "model": c["model"],
            "front_end": (f"one-hot conv{c['conv_kernel']} pool x{2 ** c['pool_stages']} de{c['de']}" if c["model"] == "cnn"
-                         else f"k{j(c['k'])} w{j(c['wins'])} o{j(c['overlap'])} de{c['de']}"),
-           "encoder": (f"L{c['layers']} H{c['heads']} ffn{c['ffn_mult']} {c['pe']}" if c["model"] in ("transformer", "cnn")
+                         else f"k{j(c['k'])} w{j(c['wins'])} o{j(c['overlap'])} + one-hot conv{c['conv_kernel']} pool x{2 ** c['pool_stages']} de{c['de']}"
+                         if c["model"] == "twostream" else f"k{j(c['k'])} w{j(c['wins'])} o{j(c['overlap'])} de{c['de']}"),
+           "encoder": (f"L{c['layers']} H{c['heads']} ffn{c['ffn_mult']} {c['pe']}" if c["model"] in ("transformer", "cnn", "twostream")
                        else ""),
            "shuffle": f"k{c['shuffle_k']} cell {c.get('shuffle_cell') or 'all'}" if c.get("shuffle_k") else "",
            "precision": first.get("precision", ""), "n_datasets": len(s), "complete": len(s) == N_DEV_DATASETS,

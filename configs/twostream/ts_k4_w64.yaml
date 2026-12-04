@@ -1,0 +1,17 @@
+# Two-stream model (src/kmerbench/models/twostream.py): composition = one SLKT channel (k 4, non-overlapping windows of 64 bp),
+# arrangement = simple CNN stem with 3 pooling stages, one common encoder.
+model: twostream
+k: [4]
+wins: [64]
+overlap: [0.0]
+cnn_block: simple
+pool_stages: 3
+conv_kernel: 15
+de: 128
+layers: 2
+heads: 4
+ffn_mult: 4
+pe: rope
+seeds: [42]
+micro_bs: 128
+out: results/twostream/ts_k4_w64

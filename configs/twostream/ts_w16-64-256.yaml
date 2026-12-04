@@ -1,0 +1,17 @@
+# Two-stream model: composition = the SLKT channels of configs/window_search/7_w16-64-256.yaml, arrangement = simple CNN stem
+# with 3 pooling stages, one common encoder.
+model: twostream
+k: [3, 3, 4]
+wins: [16, 64, 256]
+overlap: [0.5, 0.5, 0.3]
+cnn_block: simple
+pool_stages: 3
+conv_kernel: 15
+de: 128
+layers: 2
+heads: 4
+ffn_mult: 4
+pe: rope
+seeds: [42]
+micro_bs: 128
+out: results/twostream/ts_w16-64-256
