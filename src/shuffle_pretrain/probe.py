@@ -225,7 +225,7 @@ def run(a):
         if f.exists():
             continue
         net = net or build_net(a, dev)
-        f.write_text(json.dumps(run_dataset(net, name, dev, a.layers), allow_nan=False))
+        f.write_text(json.dumps(run_dataset(net, name, dev, a.probe_layers), allow_nan=False))
     df = pd.DataFrame([json.loads((out / (n.replace("/", "__") + ".json")).read_text()) for n in names])
     df.to_csv(out / "probe.csv", index=False, na_rep="NA")
     write_md(df, out / "probe.md")
@@ -258,7 +258,7 @@ def main(argv=None):
     p.add_argument("--out", required=True)
     p.add_argument("--datasets", nargs="+")
     p.add_argument("--device")
-    p.add_argument("--layers", type=int, nargs="+", help="probe only these layers (0 = stem tokens); default: all")
+    p.add_argument("--probe-layers", type=int, nargs="+", help="probe only these layers (0 = stem tokens); default: all")
     for k, v in dict(de=128, layers=4, heads=4, ffn_mult=4, conv_kernel=15, pool_stages=3, seed=0).items():
         p.add_argument("--" + k.replace("_", "-"), type=int, default=v, help="random-init architecture")
     run(p.parse_args(argv))
