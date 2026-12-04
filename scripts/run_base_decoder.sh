@@ -4,25 +4,29 @@
 # 256 bp with labels per base), then their probes, and, when the chains that fine-tune the other encoders have finished,
 # the same fine-tuning for them. While a run trains, its folder name starts with "_", so that no fine-tuning starts from
 # an unfinished checkpoint. Resumable. Usage, from the repo root:
-#   PYTHON=~/envs/kmer-attention/bin/python bash scripts/run_base_decoder.sh [GPU index, default 0]
+#   PYTHON=~/envs/kmer-attention/bin/python bash scripts/run_base_decoder.sh [GPUs, e.g. 2,3; default 0]
+# With several GPUs the three pretraining runs are spread over them; everything after uses the first one. Each
+# pretraining run needs about 4 GB of GPU memory: on a GPU that is nearly full they fail at once with out-of-memory.
 set -u
-GPU=${1:-0}
+IFS=, read -r -a GPUS <<< "${1:-0}"
+GPU=${GPUS[0]}
 export PYTHONNOUSERSITE=1 PYTHONPATH=src CUDA_VISIBLE_DEVICES=$GPU OMP_NUM_THREADS=4 MKL_NUM_THREADS=4
 export PYTHON=${PYTHON:-python}
 D=results/discriminator
 P=results/probes
 mkdir -p logs
-pretrain() {                                               # $1 = name, then the options of the run
-  local name=$1; shift
+pretrain() {                                               # $1 = GPU, $2 = name, then the options of the run
+  local gpu=$1 name=$2; shift 2
   [ -f $D/$name/model.pt ] && return 0
-  $PYTHON -m shuffle_pretrain train --model cnn-base --steps 50000 --workers 4 --out $D/_${name}_running "$@" > logs/pretrain_$name.log 2>&1
+  CUDA_VISIBLE_DEVICES=$gpu $PYTHON -m shuffle_pretrain train --model cnn-base --steps 50000 --workers 4 --out $D/_${name}_running "$@" > logs/pretrain_$name.log 2>&1
   grep -q '"final"' $D/_${name}_running/metrics.json 2>/dev/null && mv $D/_${name}_running $D/$name
 }
-pretrain cnn-base_k3_c64 --k 3 --cell 64 &
+N=${#GPUS[@]}
+pretrain "${GPUS[0]}" cnn-base_k3_c64 --k 3 --cell 64 &
 P1=$!
-pretrain cnn-base_k3_seg --k 3 --segments 32 256 &
+pretrain "${GPUS[$((1 % N))]}" cnn-base_k3_seg --k 3 --segments 32 256 &
 P2=$!
-pretrain cnn-base_k4_seg --k 4 --segments 32 256 &
+pretrain "${GPUS[$((2 % N))]}" cnn-base_k4_seg --k 4 --segments 32 256 &
 P3=$!
 ( while true; do sleep 300; for n in cnn-base_k3_c64 cnn-base_k3_seg cnn-base_k4_seg; do echo "$n: $(grep -E '^step|best validation' logs/pretrain_$n.log 2>/dev/null | tail -1)"; done; done ) &
 MON=$!
