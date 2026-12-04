@@ -17,11 +17,11 @@ for i in 0 1; do
 done
 TOTAL=$((2 * 58))
 ( while true; do
-    echo "step $(ls results/twostream/ts_*/*__s*.json 2>/dev/null | wc -l)/$TOTAL  $(date +%F %H:%M)"; sleep 300
+    echo "step $(ls results/twostream/ts_*/*__s*.json 2>/dev/null | wc -l)/$TOTAL  $(date '+%F %H:%M')"; sleep 300
   done ) &
 MON=$!
 for p in "${PIDS[@]}"; do wait "$p" || true; done
 kill "$MON" 2>/dev/null
-echo "step $(ls results/twostream/ts_*/*__s*.json 2>/dev/null | wc -l)/$TOTAL  $(date +%F %H:%M)"
+echo "step $(ls results/twostream/ts_*/*__s*.json 2>/dev/null | wc -l)/$TOTAL  $(date '+%F %H:%M')"
 $PY -m training_scripts aggregate --results results/twostream
 grep -h -E "^(ok|FAILED) " "$LOGS"/queue*.log || true
