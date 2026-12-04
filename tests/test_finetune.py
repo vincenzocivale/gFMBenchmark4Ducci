@@ -1,0 +1,83 @@
+import re
+from argparse import Namespace
+
+import pytest
+import torch
+import yaml
+
+from kmerbench.models import cnn
+from training_scripts.cli import main, parse
+from training_scripts.train import default_out, load_init
+
+ARCH = dict(de=16, layers=2, heads=2, ffn_mult=2, conv_kernel=7, pool_stages=3)
+
+
+def toy_ckpt(path, **over):
+    cfg = {**ARCH, **over}
+    torch.manual_seed(1)
+    net = cnn.CNN(1, cfg["de"], cfg["conv_kernel"], cfg["pool_stages"], cfg["layers"], cfg["heads"], cfg["ffn_mult"])
+    sd = {"net." + k: v for k, v in net.state_dict().items()}
+    sd["other_head.weight"] = torch.zeros(3)
+    torch.save({"model": sd, "config": cfg, "step": 77}, path)
+    return sd
+
+
+def args(path, **over):
+    return Namespace(**{**ARCH, "init_from": str(path), **over})
+
+
+def fresh(n_classes=3):
+    torch.manual_seed(2)
+    return cnn.CNN(n_classes, **{k: v for k, v in ARCH.items() if k != "layers"}, layers=ARCH["layers"])
+
+
+def test_load_weights_not_head(tmp_path):
+    sd = toy_ckpt(tmp_path / "model.pt")
+    m = fresh()
+    head = m.encoder.head.weight.clone()
+    assert load_init(m, args(tmp_path / "model.pt")) == 77
+    for k, v in m.state_dict().items():
+        if not k.startswith("encoder.head."):
+            assert torch.equal(v, sd["net." + k]), k
+    assert torch.equal(m.encoder.head.weight, head)
+
+
+@pytest.mark.parametrize("opt", ["layers", "de"])
+def test_architecture_mismatch_refused(tmp_path, opt):
+    toy_ckpt(tmp_path / "model.pt")
+    with pytest.raises(AssertionError, match=opt):
+        load_init(fresh(), args(tmp_path / "model.pt", **{opt: ARCH[opt] * 2}))
+
+
+def test_missing_key_refused(tmp_path):
+    toy_ckpt(tmp_path / "model.pt")
+    ck = torch.load(tmp_path / "model.pt", weights_only=True)
+    del ck["model"]["net.first.weight"]
+    torch.save(ck, tmp_path / "model.pt")
+    with pytest.raises(AssertionError, match="first.weight missing"):
+        load_init(fresh(), args(tmp_path / "model.pt"))
+
+
+def dry(capsys, *argv):
+    main(["val", "--dry-run", *argv])
+    return re.search(r"output folder: (\S+)", capsys.readouterr().out).group(1)
+
+
+def test_dry_run_configs(tmp_path, capsys):
+    assert dry(capsys, "--config", "configs/finetune/cnn_L4_shuffle_k3_c64.yaml") == "results/finetune/cnn_L4_shuffle_k3_c64"
+    cfg = yaml.safe_load(open("configs/finetune/cnn_L4_mlm.yaml"))
+    del cfg["out"]
+    (tmp_path / "c.yaml").write_text(yaml.dump(cfg))
+    out = dry(capsys, "--config", str(tmp_path / "c.yaml"))
+    assert "_init-mlm_r30" in out and out.endswith("_init-mlm_r30")
+    assert dry(capsys, "--model", "cnn", "--init-from", "x/y/model.pt", "--shuffle-k", "3").endswith("_init-y_shufk3")
+
+
+def test_init_from_only_for_cnn():
+    with pytest.raises(AssertionError, match="only for --model cnn"):
+        main(["val", "--dry-run", "--model", "transformer", "--init-from", "x/model.pt"])
+
+
+def test_default_out_unchanged_without_init():
+    a = parse(["val", "--model", "cnn"])
+    assert a.init_from is None and "_init" not in default_out(a)
