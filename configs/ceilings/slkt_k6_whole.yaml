@@ -1,0 +1,14 @@
+# Shuffle ceilings (docs/shuffle.md): SLKT with one channel matched to the k6_whole shuffle (6-mers, one window over the whole sequence),
+# common encoder, one seed. This model cannot tell a sequence from its k6_whole shuffle, so ceiling(k6_whole) minus this run
+# is what is in the counts but the SLKT model does not extract (learnability gap).
+model: transformer
+k: [6]
+wins: [0]
+overlap: [0.0]
+de: 128
+layers: 2
+heads: 4
+ffn_mult: 4
+pe: rope
+seeds: [42]
+out: results/ceilings/slkt_k6_whole

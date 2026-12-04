@@ -1,0 +1,14 @@
+# Shuffle ceilings (docs/shuffle.md): SLKT with one channel matched to the k3_c16 shuffle (3-mers, non-overlapping windows of 16 bp),
+# common encoder, one seed. This model cannot tell a sequence from its k3_c16 shuffle, so ceiling(k3_c16) minus this run
+# is what is in the counts but the SLKT model does not extract (learnability gap).
+model: transformer
+k: [3]
+wins: [16]
+overlap: [0.0]
+de: 128
+layers: 2
+heads: 4
+ffn_mult: 4
+pe: rope
+seeds: [42]
+out: results/ceilings/slkt_k3_c16

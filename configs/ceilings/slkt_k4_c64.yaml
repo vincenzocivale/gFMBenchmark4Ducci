@@ -1,0 +1,14 @@
+# Shuffle ceilings (docs/shuffle.md): SLKT with one channel matched to the k4_c64 shuffle (4-mers, non-overlapping windows of 64 bp),
+# common encoder, one seed. This model cannot tell a sequence from its k4_c64 shuffle, so ceiling(k4_c64) minus this run
+# is what is in the counts but the SLKT model does not extract (learnability gap).
+model: transformer
+k: [4]
+wins: [64]
+overlap: [0.0]
+de: 128
+layers: 2
+heads: 4
+ffn_mult: 4
+pe: rope
+seeds: [42]
+out: results/ceilings/slkt_k4_c64
