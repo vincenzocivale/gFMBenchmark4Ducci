@@ -61,6 +61,9 @@ def build_parser():
     g.add_argument("--shuffle-cell", type=int, default=0,
                    help="shuffle inside consecutive cells of this many bp (0 = the whole sequence at once)")
     g.add_argument("--shuffle-seed", type=int, default=0, help="seed of the shuffles (one fixed shuffle per row)")
+    g = r.add_argument_group("few-label regime: train on a fixed stratified subsample of the fit rows, validate on all validation rows")
+    g.add_argument("--fit-rows", type=int, default=0, help="at most this many fit rows per dataset (0 = all); output folder gets _fit<N>")
+    g.add_argument("--fit-rows-seed", type=int, default=0, help="seed of the subsample (with the dataset name; same rows for every model)")
     g = r.add_argument_group("training")
     g.add_argument("--epochs", type=int, default=100)
     g.add_argument("--patience", type=int, default=10)

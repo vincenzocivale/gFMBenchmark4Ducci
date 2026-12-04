@@ -141,3 +141,22 @@ def load_split(name, data_root=DATA_ROOT, npz=SPLIT_NPZ, manifest=MANIFEST, extr
         raise ValueError(f"{name}: validation indices differ from the manifest")
     fit = np.setdiff1d(np.arange(len(y)), val)
     return seqs, y, n_classes, fit, val
+
+
+def subsample_fit(fit_idx, y, n, seed, name):
+    # few-label regime: at most n of the fit rows, drawn once, stratified by label (largest-remainder quotas, at least one
+    # row per class). The RNG depends only on (seed, dataset name), so every model and run sees the same rows. n = 0 or
+    # n >= len(fit_idx): all rows. -> sorted row indices
+    if n <= 0 or n >= len(fit_idx):
+        return fit_idx
+    classes, counts = np.unique(y[fit_idx], return_counts=True)
+    assert n >= len(classes), f"{name}: --fit-rows {n} is below the {len(classes)} classes"
+    ideal = n * counts / counts.sum()
+    quota = np.maximum(1, np.floor(ideal)).astype(int)
+    while quota.sum() > n:                                         # only the min-1 rule can overshoot
+        c = np.argmax(np.where(quota > 1, quota - ideal, -np.inf)); quota[c] -= 1
+    while quota.sum() < n:
+        c = np.argmax(np.where(quota < counts, ideal - quota, -np.inf)); quota[c] += 1
+    rng = np.random.default_rng(int(hashlib.sha256(f"{seed}|{name}".encode()).hexdigest()[:16], 16))
+    pick = [rng.choice(fit_idx[y[fit_idx] == c], q, replace=False) for c, q in zip(classes, quota)]
+    return np.sort(np.concatenate(pick))

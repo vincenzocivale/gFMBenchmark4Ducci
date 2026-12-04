@@ -14,7 +14,7 @@ import torch
 import torch.nn as nn
 from sklearn.metrics import accuracy_score, f1_score, matthews_corrcoef, roc_auc_score
 
-from .data import N_DEV_DATASETS, SPLIT_NPZ, list_datasets, load_split, sha256_file
+from .data import N_DEV_DATASETS, SPLIT_NPZ, list_datasets, load_split, sha256_file, subsample_fit
 from kmerbench.models import registry
 from kmerbench.models import cnn
 from kmerbench.models.slkt import channels, featurize, fit_standardizer, get_batch, to_device_if_fits
@@ -140,7 +140,8 @@ def default_out(a):
     front = f"_k{j(a.k)}_w{j(a.wins)}_o{j(a.overlap)}" if registry()[a.model].INPUT in ("slkt", "both") else ""
     shuf = f"_shufk{a.shuffle_k}" + (f"c{a.shuffle_cell}" if a.shuffle_cell else "") if a.shuffle_k else ""   # docs/shuffle.md
     init = f"_init-{Path(a.init_from).parent.name}" if a.init_from else ""
-    return f"results/val_{a.model}{front}_de{a.de}" + registry()[a.model].tag(a) + init + shuf + ("" if a.bf16 else "_fp32")
+    few = f"_fit{a.fit_rows}" + (f"s{a.fit_rows_seed}" if a.fit_rows_seed else "") if a.fit_rows else ""
+    return f"results/val_{a.model}{front}_de{a.de}" + registry()[a.model].tag(a) + init + few + shuf + ("" if a.bf16 else "_fp32")
 
 
 def train_one(name, seed, a, chans, data, dev):
@@ -211,6 +212,8 @@ def run_val(a):
         print(f"[{step}/{len(names)}] {name}", flush=True)
         if todo:
             seqs, y, n_classes, fit_idx, val_idx = load_split(name, a.data_root)
+            n_fit_full = len(fit_idx)
+            fit_idx = subsample_fit(fit_idx, y, a.fit_rows, a.fit_rows_seed, name)
             shuf = None
             if a.shuffle_k:                              # shuffle control: fit and validation rows, one fixed shuffle each
                 seqs, shuf = shuffle_dataset(seqs, a.shuffle_k, a.shuffle_cell, a.shuffle_seed, name)
@@ -220,6 +223,7 @@ def run_val(a):
             data = (seqs, y, n_classes, fit_idx, val_idx, feats, stats)
             for s in todo:
                 r = train_one(name, s, a, chans, data, dev)
+                r["n_fit_full"] = n_fit_full
                 if shuf:
                     r["shuffle"] = shuf
                 tmp = files[s].with_suffix(".tmp"); tmp.write_text(json.dumps(r, indent=1)); tmp.replace(files[s])
