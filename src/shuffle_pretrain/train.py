@@ -1,7 +1,7 @@
 """Pretraining on genome windows (docs/shuffle.md, phase 1b and 3).
 
-python -m shuffle_pretrain train --model cnn|cnn-cell|kmer-linear|mlm --k 3 --cell 64 --out results/discriminator/<name> ...
-- cnn, cnn-cell, kmer-linear: shuffle discrimination. Cells of the window are replaced by exact k-mer-preserving
+python -m shuffle_pretrain train --model cnn|cnn-cell|kmer-linear|kmer-bag|mlm --k 3 --cell 64 --out results/discriminator/<name> ...
+- cnn, cnn-cell, kmer-linear, kmer-bag: shuffle discrimination. Cells of the window are replaced by exact k-mer-preserving
   shuffles with probability --p-shuffle; binary cross-entropy per cell (real / shuffled). Validation: AUROC of shuffled
   vs real cells, also on the cells without soft-masked bases and on the mostly soft-masked ones.
 - mlm: the masked twin on the same windows, no shuffle: --mask-rate of the 8 bp tokens are hidden and their bases
@@ -23,7 +23,7 @@ from sklearn.metrics import roc_auc_score
 
 from .data import Stream, Windows
 from .genome import TRAIN_CHROMS, VAL_CHROMS
-from .models import MLM, CellOnly, Discriminator, KmerLinear
+from .models import MLM, CellOnly, Discriminator, KmerBag, KmerLinear
 
 NA = lambda v: "NA" if v != v else f"{v:.4f}"                    # never print "nan": watch reads it as an error
 
@@ -36,6 +36,8 @@ def build_model(a):
         return CellOnly(a.cell, **kw)
     if a.model == "mlm":
         return MLM(a.cell, **kw)
+    if a.model == "kmer-bag":
+        return KmerBag(a.cell, a.k + 1, a.jmax)
     return KmerLinear(a.cell, a.k + 1, a.jmax)
 
 
@@ -84,7 +86,7 @@ def run(a):
     out.mkdir(parents=True, exist_ok=True)
     dev = "cuda" if torch.cuda.is_available() else "cpu"
     mlm = a.model == "mlm"
-    bf16 = a.bf16 and dev == "cuda" and a.model != "kmer-linear"
+    bf16 = a.bf16 and dev == "cuda" and not a.model.startswith("kmer-")
     torch.manual_seed(a.seed)
     kw = dict(length=a.length, k=a.k, cell=a.cell, p_shuffle=0.0 if mlm else a.p_shuffle, max_repeat=a.max_repeat)
     train_w, val_w = Windows(a.genome_dir, TRAIN_CHROMS, **kw), Windows(a.genome_dir, VAL_CHROMS, **kw)

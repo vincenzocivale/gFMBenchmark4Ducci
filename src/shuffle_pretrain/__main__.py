@@ -16,9 +16,10 @@ def parser():
     t = sub.add_parser("train", help="train a discriminator (or the longer-words control) on shuffled cells")
     t.add_argument("--genome-dir", default="data/genome/hg38")
     t.add_argument("--out", required=True)
-    t.add_argument("--model", default="cnn", choices=["cnn", "cnn-cell", "kmer-linear", "mlm"],
+    t.add_argument("--model", default="cnn", choices=["cnn", "cnn-cell", "kmer-linear", "kmer-bag", "mlm"],
                    help="cnn: the network on the whole window; cnn-cell: the same network on each cell alone (no context); "
-                        "kmer-linear: linear model on the counts of longer words inside the cell; mlm: the masked twin "
+                        "kmer-linear: linear model on the counts of longer words inside the cell; kmer-bag: a learned vector per "
+                        "longer word, summed over the cell, then an MLP (non-linear, no positions); mlm: the masked twin "
                         "(same network and windows, no shuffle, hidden tokens predicted)")
     t.add_argument("--mask-rate", type=float, default=0.3, help="mlm: fraction of the 8 bp tokens whose bases are hidden")
     t.add_argument("--k", type=int, default=3, help="the shuffle keeps the k-mer counts of every cell")
@@ -27,7 +28,7 @@ def parser():
     t.add_argument("--p-shuffle", type=float, default=0.5, help="probability that a cell is replaced by a shuffle")
     t.add_argument("--max-repeat", type=float, default=0.0,
                    help="largest fraction of soft-masked (repeat) bases allowed in a window; 0 = repeat-free windows, 1 = any window")
-    t.add_argument("--jmax", type=int, default=8, help="kmer-linear: counts of the j-mers with j = k+1 .. jmax")
+    t.add_argument("--jmax", type=int, default=8, help="kmer-linear and kmer-bag: the j-mers with j = k+1 .. jmax")
     t.add_argument("--de", type=int, default=128)
     t.add_argument("--layers", type=int, default=4)
     t.add_argument("--heads", type=int, default=4)

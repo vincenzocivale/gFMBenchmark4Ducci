@@ -8,6 +8,7 @@ hidden and the state of a hidden token predicts them. The comparison objective f
 Every pretrained model keeps the network in the attribute `net` (a kmerbench CNN: stem + encoder).
 KmerLinear: the "longer words" control, a linear model on the counts of the j-mers (j = jmin..jmax) inside the cell and
 nothing else. A shuffle that keeps k-mers changes the counts of longer words; whatever this model reaches needs no network.
+KmerBag: the same words through a learned vector per word, a sum over the cell and an MLP (non-linear, still no positions).
 """
 import torch
 import torch.nn as nn
@@ -32,6 +33,15 @@ class Discriminator(nn.Module):
         return z.view(len(ids), -1, self.per_cell).mean(-1)
 
 
+def jmer_codes(x, j):
+    # x (..., cell) values 0..3 → (..., cell - j + 1): the index of the j-mer starting at every position inside the cell
+    n = x.shape[-1] - j + 1
+    code = torch.zeros_like(x[..., :n])
+    for i in range(j):
+        code = code * 4 + x[..., i:i + n]
+    return code
+
+
 class KmerLinear(nn.Module):
     def __init__(self, cell, jmin, jmax):
         super().__init__()
@@ -45,12 +55,26 @@ class KmerLinear(nn.Module):
         x = ids.view(len(ids), -1, self.cell)                                          # (B, cells, cell)
         out = self.b.expand(x.shape[:2])
         for j, emb in zip(self.js, self.w):
-            n = self.cell - j + 1                                                      # j-mers fully inside the cell
-            code = torch.zeros_like(x[..., :n])
-            for i in range(j):
-                code = code * 4 + x[..., i:i + n]
-            out = out + emb(code).squeeze(-1).sum(-1)
+            out = out + emb(jmer_codes(x, j)).squeeze(-1).sum(-1)                      # j-mers fully inside the cell
         return out
+
+
+class KmerBag(nn.Module):
+    # the non-linear "longer words" control: a learned vector per j-mer, summed over the cell (a bag: where the words
+    # are, and in which order, is lost), then an MLP. Above KmerLinear = interactions between words; a network above
+    # this one uses the arrangement of the words, not only which words are there.
+    def __init__(self, cell, jmin, jmax, dim=64):
+        super().__init__()
+        self.cell, self.js = cell, list(range(jmin, jmax + 1))
+        self.emb = nn.ModuleList([nn.Embedding(4 ** j, dim) for j in self.js])
+        for e in self.emb:
+            nn.init.normal_(e.weight, std=0.1)
+        self.mlp = nn.Sequential(nn.LayerNorm(dim), nn.Linear(dim, 4 * dim), nn.GELU(), nn.Linear(4 * dim, 1))
+
+    def forward(self, ids):
+        x = ids.view(len(ids), -1, self.cell)
+        h = sum(emb(jmer_codes(x, j)).sum(-2) for j, emb in zip(self.js, self.emb))    # (B, cells, dim)
+        return self.mlp(h).squeeze(-1)
 
 
 class CellOnly(nn.Module):

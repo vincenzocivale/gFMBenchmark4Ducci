@@ -69,6 +69,24 @@ def test_kmer_linear_counts_longer_words():
     assert m(ids).tolist() == [[2.0, 21.0]]                               # words across the cell border are not counted
 
 
+def test_kmer_bag_ignores_where_the_words_are():
+    from shuffle_pretrain.models import KmerBag, jmer_codes
+    torch.manual_seed(0)
+    m = KmerBag(cell=16, jmin=4, jmax=4, dim=8).eval()
+    a = torch.tensor([["ACGT".index(c) for c in "AAAACCCCGGGGTTTT"]])
+    assert jmer_codes(a.view(1, 1, 16), 4)[0, 0, :2].tolist() == [0, 1]              # AAAA, AAAC
+    words = [a[0, i:i + 4] for i in range(0, 16, 4)]
+    b = torch.cat([words[2], words[0], words[3], words[1]])[None]                    # same four 4-mers at 0, 4, 8, 12 only if
+    assert m(a).shape == (1, 1)                                                       # we count aligned words: check the bag
+    bag = lambda x: sorted(jmer_codes(x.view(1, 1, 16), 4).flatten().tolist())
+    c = a.flip(-1)                                                                    # another sequence, another bag
+    assert bag(a) != bag(c) and not torch.allclose(m(a), m(c))
+    x = torch.randint(0, 4, (2, 32))
+    y = x.clone()
+    y[0, :16], y[0, 16:] = x[0, 16:], x[0, :16]                                       # swap the two cells of row 0
+    assert torch.allclose(m(x)[0].flip(0), m(y)[0], atol=1e-6)                        # a cell's logit depends on that cell only
+
+
 def test_discriminator_shapes_and_gradient():
     torch.manual_seed(0)
     m = Discriminator(cell=64, de=32, layers=1, heads=2)
@@ -92,13 +110,14 @@ def test_train_cli_runs_and_is_resumable(tmp_path, capsys):
     args = ["train", "--genome-dir", str(g), "--length", "256", "--steps", "4", "--eval-every", "2", "--val-windows", "16",
             "--bs", "8", "--workers", "0", "--warmup", "2"]
     small = ["--de", "32", "--layers", "1", "--heads", "2"]
-    for model, extra in (("kmer-linear", ["--jmax", "5", "--lr", "0.01"]), ("cnn", small), ("cnn-cell", small), ("mlm", small)):
+    for model, extra in (("kmer-linear", ["--jmax", "5", "--lr", "0.01"]), ("kmer-bag", ["--jmax", "5"]), ("cnn", small), ("cnn-cell", small),
+                         ("mlm", small)):
         out = tmp_path / "runs" / model
         main(args + ["--model", model, "--out", str(out)] + extra)
         m = json.loads((out / "metrics.json").read_text())
         assert m["final"]["step"] in (2, 4) and len(m["history"]) == 2 and (out / "model.pt").exists()
         ck = torch.load(out / "model.pt", weights_only=False)
-        assert ck["config"]["model"] == model and (model == "kmer-linear" or any(k.startswith("net.") or k.startswith("d.net.") for k in ck["model"]))
+        assert ck["config"]["model"] == model and (model.startswith("kmer-") or any(k.startswith("net.") or k.startswith("d.net.") for k in ck["model"]))
         if model == "mlm":
             assert 0.0 < m["final"]["val_acc"] < 1.0 and not (out / "val_scores.npz").exists()
             continue
