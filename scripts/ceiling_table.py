@@ -10,6 +10,7 @@ from pathlib import Path
 import pandas as pd
 
 ORDER = ["<60 bp", "60-400 bp", "400-2000 bp", ">=2000 bp"]
+STUCK = []        # runs with validation MCC 0 at every epoch (the CNN + RoPE plateau): left out; scripts/rerun_stuck.sh reruns them
 
 
 def load(root):
@@ -27,8 +28,11 @@ def load(root):
         else:
             key = "real" if not c.get("shuffle_k") else \
                 f"k{c['shuffle_k']}_" + (f"c{c['shuffle_cell']}" if c.get("shuffle_cell") else "whole")
-        j = pd.DataFrame([{"dataset": x["dataset"], "MCC": x["val_MCC"], "median_len": x["median_len"],
+        j = pd.DataFrame([{"dataset": x["dataset"], "seed": x["seed"], "MCC": x["val_MCC"], "median_len": x["median_len"],
+                           "stuck": x["val_MCC"] <= 0 and x["best_epoch"] == 0,
                            "changed": x.get("shuffle", {}).get("changed_frac")} for x in js])
+        STUCK.extend(f"{d.name} {r.dataset} seed {r.seed}" for r in j[j.stuck].itertuples())
+        j.loc[j.stuck, "MCC"] = float("nan")                 # a run that never left the initial plateau is not a result
         s = j.groupby("dataset").agg(MCC_mean=("MCC", "mean"), median_len=("median_len", "first"))
         s["length_band"] = s.median_len.map(length_band)
         runs[key] = (s, j.groupby("dataset").changed.first().astype(float))
@@ -54,7 +58,7 @@ def main(root="results/ceilings"):
     t.to_csv(Path(root) / "ceilings.csv")
     rows = []
     for key in keys:
-        done = t[t[key].notna()]
+        done = t[t[key].notna() & t.real.notna()]
         for band in ["all"] + ORDER:
             b = done if band == "all" else done[done.length_band == band]
             if len(b):
@@ -64,7 +68,7 @@ def main(root="results/ceilings"):
                              "slkt_matched": b[f"slkt_{key}"].mean() if f"slkt_{key}" in b else float("nan"),
                              "learn_gap": b[f"{key}_learn_gap"].mean() if f"{key}_learn_gap" in b else float("nan")})
     m = pd.DataFrame(rows)
-    cell = lambda v: f"{v:.3f}" if isinstance(v, float) else str(v)
+    cell = lambda v: ("NA" if v != v else f"{v:.3f}") if isinstance(v, float) else str(v)
     lines = ["| " + " | ".join(m.columns) + " |", "|" + "---|" * len(m.columns)] if len(m) else []
     lines += ["| " + " | ".join(cell(v) for v in r) + " |" for r in m.itertuples(index=False)]
     Path(root, "ceilings.md").write_text(
@@ -73,8 +77,12 @@ def main(root="results/ceilings"):
         "`gap` = real - ceiling, the part composition at that (k, cell) cannot give; `bases_changed`: mean fraction of "
         "positions the shuffle changed (near 0 = the shuffle had no freedom and the ceiling says nothing); `slkt_matched`: "
         "the SLKT model whose single channel sees exactly those counts, `learn_gap` = ceiling - slkt_matched (in the counts, "
-        "not extracted). Means over the datasets each shuffled run has finished (`n_datasets`). Per dataset: ceilings.csv.\n\n" + "\n".join(lines) + "\n")
-    print(m.to_string(index=False, float_format="%.3f") if len(m) else "only the real run so far")
+        "not extracted). Means over the datasets each shuffled run has finished (`n_datasets`). Per dataset: ceilings.csv.\n\n" + "\n".join(lines) + "\n"
+        + ("\nRuns stuck on the initial plateau (validation MCC 0 at every epoch), left out of every number above until "
+           "`scripts/rerun_stuck.sh` reruns them with another seed:\n" + "".join(f"- {x}\n" for x in STUCK) if STUCK else ""))
+    if STUCK:
+        print("stuck runs (left out):", "; ".join(STUCK))
+    print(m.to_string(index=False, float_format="%.3f", na_rep="NA") if len(m) else "only the real run so far")
 
 
 if __name__ == "__main__":
