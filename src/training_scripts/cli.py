@@ -53,6 +53,8 @@ def build_parser():
                         "residual pointwise conv, avgpool, channels growing from width/4 to width)")
     g.add_argument("--cnn-width", type=int, help="stem channels (ntv3: last stage); default de, projected to de otherwise")
     g.add_argument("--stage-blocks", type=int, default=1, help="conv blocks per stage, before each pooling")
+    g.add_argument("--init-from", help="pretrained checkpoint (shuffle_pretrain model.pt): load its CNN weights except the "
+                   "classification head, then train everything; output folder gets _init-<checkpoint folder>")
     g = r.add_argument_group("shuffle control (docs/shuffle.md): train and validate on k-mer-preserving shuffles of the sequences")
     g.add_argument("--shuffle-k", type=int, default=0,
                    help="replace every sequence by an exact shuffle that keeps its k-mer counts (0 = real sequences)")

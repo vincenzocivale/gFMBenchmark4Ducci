@@ -117,11 +117,30 @@ def predict(model, feats, y, idx, a, dev):
     return torch.cat(out).numpy()
 
 
+ARCH = ("de", "layers", "heads", "ffn_mult", "conv_kernel", "pool_stages")
+
+
+def load_init(model, a):
+    # pretrained CNN weights (checkpoint of shuffle_pretrain: keys "net.*") into a freshly built cnn, all but the
+    # classification head (encoder.head.*), which keeps its initialisation. → the checkpoint's step
+    ck = torch.load(a.init_from, map_location="cpu", weights_only=True)
+    diff = [f"{k}: run {getattr(a, k)}, checkpoint {ck['config'].get(k)}" for k in ARCH if getattr(a, k) != ck["config"].get(k)]
+    assert not diff, f"--init-from {a.init_from}: architecture differs from the checkpoint ({'; '.join(diff)})"
+    want = {k: v.shape for k, v in model.state_dict().items() if not k.startswith("encoder.head.")}
+    got = {k[4:]: v for k, v in ck["model"].items() if k.startswith("net.") and not k.startswith("net.encoder.head.")}
+    bad = [f"{k} missing" for k in want if k not in got] + [f"{k} has shape {tuple(got[k].shape)}, expected {tuple(w)}"
+                                                          for k, w in want.items() if k in got and got[k].shape != w]
+    assert not bad, f"--init-from {a.init_from}: " + "; ".join(bad)
+    model.load_state_dict({k: got[k] for k in want}, strict=False)
+    return ck["step"]
+
+
 def default_out(a):
     j = lambda v: "-".join(map(str, dict.fromkeys(v)))          # one value if all channels share it
     front = f"_k{j(a.k)}_w{j(a.wins)}_o{j(a.overlap)}" if registry()[a.model].INPUT in ("slkt", "both") else ""
     shuf = f"_shufk{a.shuffle_k}" + (f"c{a.shuffle_cell}" if a.shuffle_cell else "") if a.shuffle_k else ""   # docs/shuffle.md
-    return f"results/val_{a.model}{front}_de{a.de}" + registry()[a.model].tag(a) + shuf + ("" if a.bf16 else "_fp32")
+    init = f"_init-{Path(a.init_from).parent.name}" if a.init_from else ""
+    return f"results/val_{a.model}{front}_de{a.de}" + registry()[a.model].tag(a) + init + shuf + ("" if a.bf16 else "_fp32")
 
 
 def train_one(name, seed, a, chans, data, dev):
@@ -130,6 +149,7 @@ def train_one(name, seed, a, chans, data, dev):
     torch.manual_seed(seed)
     gen = torch.Generator().manual_seed(seed)
     model = registry()[a.model].build(chans, n_classes, a, feats).to(dev)
+    step = load_init(model, a) if a.init_from else None
     if stats is not None:
         model.frontend.set_standardizer(stats)
     opt = torch.optim.AdamW(model.parameters(), lr=a.lr, weight_decay=a.wd)
@@ -165,12 +185,14 @@ def train_one(name, seed, a, chans, data, dev):
             "n_classes": n_classes, "n_params": sum(p.numel() for p in model.parameters()),
             "precision": "bf16" if use_bf16(a, dev) else "fp32",
             "seconds": round(time.time() - t0, 1), "split_npz_sha256": sha256_file(SPLIT_NPZ),
+            **({"init_from": {"path": a.init_from, "step": step}} if a.init_from else {}),
             "history": history, "config": {k: v for k, v in vars(a).items() if k != "dry_run"}}
 
 
 def run_val(a):
     names = a.datasets or list_datasets(a.data_root)
     assert a.datasets or len(names) == N_DEV_DATASETS, f"expected {N_DEV_DATASETS} datasets, found {len(names)}"
+    assert not a.init_from or a.model == "cnn", f"--init-from is only for --model cnn (got {a.model})"
     out = Path(a.out or default_out(a))
     chans = channels(a.k, a.wins, a.overlap)
     if a.dry_run:

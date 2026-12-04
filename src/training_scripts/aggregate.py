@@ -24,6 +24,7 @@ def run_row(folder: Path) -> dict:
                          if c["model"] == "twostream" else f"k{j(c['k'])} w{j(c['wins'])} o{j(c['overlap'])} de{c['de']}"),
            "encoder": (f"L{c['layers']} H{c['heads']} ffn{c['ffn_mult']} {c['pe']}" if c["model"] in ("transformer", "cnn", "twostream")
                        else ""),
+           "init": Path(c["init_from"]).parent.name if c.get("init_from") else "",
            "shuffle": f"k{c['shuffle_k']} cell {c.get('shuffle_cell') or 'all'}" if c.get("shuffle_k") else "",
            "precision": first.get("precision", ""), "n_datasets": len(s), "complete": len(s) == N_DEV_DATASETS,
            "seeds": len([col for col in s.columns if re.fullmatch(r"MCC_s\d+", col)]),
