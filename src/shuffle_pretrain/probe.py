@@ -1,9 +1,13 @@
 """Frozen-probe evaluation of a pretrained encoder: how much does its embedding add to 6-mer frequencies?
 
 Per dataset (frozen split of training_scripts.data, test never loaded) and per layer l (0 = mean of the stem tokens, l = mean
-of the states after encoder block l, CLS excluded, the last one after the final LayerNorm): a multinomial logistic regression
-(fixed settings, no selection on validation) on 6-mer frequencies alone, the embedding alone, and both concatenated; score =
-MCC on the validation rows.
+of the states after encoder block l, CLS excluded, the last one after the final LayerNorm): a linear probe on 6-mer frequencies
+alone, on the embedding alone, and on both concatenated; score = MCC on the validation rows.
+
+The probe is a ridge classifier: least squares on the one-hot labels with an L2 penalty, solved in closed form (no step
+count, no learning rate), features standardised on the fit rows. The penalty lambda (grid LAMBDAS, times the number of
+rows) is chosen per feature set by 3-fold cross-validation inside the fit rows (a stratified subsample of CV_ROWS rows
+when there are more); the validation rows are never used for a choice.
 
     python -m shuffle_pretrain.probe --ckpt model.pt --out DIR [--datasets A B]
     python -m shuffle_pretrain.probe --random-init [--de 128 --layers 4 ...] --out DIR
@@ -17,7 +21,6 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import torch
-import torch.nn as nn
 import torch.nn.functional as F
 from sklearn.metrics import matthews_corrcoef
 
@@ -25,7 +28,8 @@ from kmerbench.models import cnn
 from training_scripts.data import list_datasets, load_split
 
 K = 6
-EPOCHS, BATCH, LR, WD = 50, 1024, 1e-3, 1e-4
+LAMBDAS = (1e-3, 1e-2, 1e-1, 1.0, 10.0)        # ridge penalty = lambda * rows * I, features standardised
+CV_ROWS, FOLDS, CHUNK = 20000, 3, 8192
 BASES_PER_BATCH = 262144                      # embedding batch: at most this many bases (and 1024 sequences)
 
 
@@ -103,38 +107,74 @@ def standardise(x, fit):
     return x.sub_(mean.float()).mul_(scale)
 
 
-def fit_probe(feats, y, fit, val, n_classes, dev):
-    # multinomial logistic regression on the concatenation of the (standardised) feature tensors → validation MCC
-    torch.manual_seed(0)
-    lin = nn.Linear(sum(f.shape[1] for f in feats), n_classes).to(dev)
-    opt = torch.optim.AdamW(lin.parameters(), lr=LR, weight_decay=WD)
-    g = torch.Generator(device=dev).manual_seed(0)
-    for _ in range(EPOCHS):
-        perm = fit[torch.randperm(len(fit), generator=g, device=dev)]
-        for i in range(0, len(perm), BATCH):
-            idx = perm[i:i + BATCH]
-            loss = F.cross_entropy(lin(torch.cat([f[idx] for f in feats], 1)), y[idx])
-            opt.zero_grad()
-            loss.backward()
-            opt.step()
-    with torch.no_grad():
-        pred = torch.cat([lin(torch.cat([f[val[i:i + 8192]] for f in feats], 1)).argmax(1)
-                          for i in range(0, len(val), 8192)])
-    return float(matthews_corrcoef(y[val].cpu().numpy(), pred.cpu().numpy()))
+def cv_folds(y, seed=0):
+    # y: labels of the fit rows → fold 0..FOLDS-1 of the rows used to choose lambda, -1 for the others (with more than
+    # CV_ROWS rows only a stratified subsample is used for the choice); folds are stratified by label
+    rng = np.random.default_rng(seed)
+    fold = np.full(len(y), -1)
+    for c in np.unique(y):
+        idx = rng.permutation(np.flatnonzero(y == c))
+        if len(y) > CV_ROWS:
+            idx = idx[:max(FOLDS, round(len(idx) * CV_ROWS / len(y)))]
+        fold[idx] = np.arange(len(idx)) % FOLDS
+    return fold
 
 
-def run_dataset(net, name, dev):
+def ridge_probe(blocks, y, fit, val, n_classes, dev, fold=None):
+    """blocks: standardised feature tensors (N, d_b) on the CPU, used concatenated; y: numpy labels; fit, val: numpy row
+    indices. → (validation MCC, chosen lambda)"""
+    fold = cv_folds(y[fit]) if fold is None else fold
+    d = sum(b.shape[1] for b in blocks)
+    prior = torch.from_numpy(np.bincount(y[fit], minlength=n_classes) / len(fit)).float().to(dev)
+    get = lambda rows: torch.cat([b[torch.from_numpy(np.asarray(rows))] for b in blocks], 1).to(dev)
+    G = torch.zeros(FOLDS + 1, d, d, dtype=torch.float64, device=dev)       # X^T X of every fold; index FOLDS: the rows outside
+    B = torch.zeros(FOLDS + 1, d, n_classes, dtype=torch.float64, device=dev)
+    for i in range(0, len(fit), CHUNK):
+        rows, f = fit[i:i + CHUNK], torch.from_numpy(fold[i:i + CHUNK]).to(dev)
+        X = get(rows)
+        T = F.one_hot(torch.from_numpy(y[rows]).to(dev), n_classes).float() - prior
+        for k in range(-1, FOLDS):
+            m = f == k
+            if m.any():
+                Xm = X[m]
+                G[k] += (Xm.T @ Xm).double()                                 # index -1 is the last one
+                B[k] += (Xm.T @ T[m]).double()
+    eye = torch.eye(d, dtype=torch.float64, device=dev)
+
+    def predict(Gm, Bm, n, lam, rows):
+        W = torch.linalg.solve(Gm + lam * n * eye, Bm).float()
+        return torch.cat([(get(rows[i:i + CHUNK]) @ W + prior).argmax(1) for i in range(0, len(rows), CHUNK)]).cpu().numpy()
+
+    score = np.zeros((FOLDS, len(LAMBDAS)))
+    for k in range(FOLDS):
+        test = fit[fold == k]
+        n = int(((fold >= 0) & (fold != k)).sum())
+        if not len(test) or not n:
+            continue
+        Gt, Bt = G[:FOLDS].sum(0) - G[k], B[:FOLDS].sum(0) - B[k]
+        for j, lam in enumerate(LAMBDAS):
+            score[k, j] = matthews_corrcoef(y[test], predict(Gt, Bt, n, lam, test))
+    mean = score.mean(0)
+    best = max(range(len(LAMBDAS)), key=lambda j: (round(float(mean[j]), 6), j))          # ties: the larger lambda
+    lam = LAMBDAS[best]
+    return float(matthews_corrcoef(y[val], predict(G.sum(0), B.sum(0), len(fit), lam, val))), lam
+
+
+def run_dataset(net, name, dev, layers=None):
     seqs, y, n_classes, fit, val = load_split(name)
-    yt = torch.from_numpy(y).long().to(dev)
-    fit_t, val_t = torch.from_numpy(fit).to(dev), torch.from_numpy(val).to(dev)
+    y = np.asarray(y)
     row = {"dataset": name, "n_fit": len(fit), "n_val": len(val), "median_len": float(np.median([len(s) for s in seqs]))}
-    k6 = standardise(torch.from_numpy(kmer_features(seqs)).to(dev), fit_t)
-    row["mcc_6mer"] = fit_probe([k6], yt, fit_t, val_t, n_classes, dev)
+    fit_t, fold = torch.from_numpy(fit), cv_folds(y[fit])
+    probe = lambda blocks: ridge_probe(blocks, y, fit, val, n_classes, dev, fold)
+    k6 = standardise(torch.from_numpy(kmer_features(seqs)), fit_t)
+    row["mcc_6mer"], row["lam_6mer"] = probe([k6])
     emb = embed(net, seqs, dev)
     for l in range(emb.shape[1]):
-        e = standardise(torch.from_numpy(emb[:, l]).to(dev), fit_t)
-        row[f"mcc_emb_L{l}"] = fit_probe([e], yt, fit_t, val_t, n_classes, dev)
-        row[f"mcc_cat_L{l}"] = fit_probe([k6, e], yt, fit_t, val_t, n_classes, dev)
+        if layers and l not in layers:
+            continue
+        e = standardise(torch.from_numpy(emb[:, l]), fit_t)
+        row[f"mcc_emb_L{l}"], row[f"lam_emb_L{l}"] = probe([e])
+        row[f"mcc_cat_L{l}"], row[f"lam_cat_L{l}"] = probe([k6, e])
     return row
 
 
@@ -154,6 +194,9 @@ def write_md(df, path):
         g = df[f"mcc_cat_L{l}"] - df.mcc_6mer
         lines.append(f"| {l} | {num(df[f'mcc_emb_L{l}'].mean(), '{:.4f}')} | {num(df[f'mcc_cat_L{l}'].mean(), '{:.4f}')} | "
                      f"{num(g.mean())} | {int((g > 0.01).sum())} | {int((g < -0.01).sum())} |")
+    lam = pd.concat([df[c] for c in df.columns if c.startswith("lam_")]).value_counts().sort_index()
+    lines += ["", "Chosen ridge penalties (all feature sets): " + ", ".join(f"{k:g}: {v}" for k, v in lam.items())
+              + f" (grid {', '.join(f'{x:g}' for x in LAMBDAS)}; many choices at an end of the grid = widen it)"]
     Path(path).write_text("\n".join(lines) + "\n")
 
 
@@ -182,7 +225,7 @@ def run(a):
         if f.exists():
             continue
         net = net or build_net(a, dev)
-        f.write_text(json.dumps(run_dataset(net, name, dev), allow_nan=False))
+        f.write_text(json.dumps(run_dataset(net, name, dev, a.layers), allow_nan=False))
     df = pd.DataFrame([json.loads((out / (n.replace("/", "__") + ".json")).read_text()) for n in names])
     df.to_csv(out / "probe.csv", index=False, na_rep="NA")
     write_md(df, out / "probe.md")
@@ -215,6 +258,7 @@ def main(argv=None):
     p.add_argument("--out", required=True)
     p.add_argument("--datasets", nargs="+")
     p.add_argument("--device")
+    p.add_argument("--layers", type=int, nargs="+", help="probe only these layers (0 = stem tokens); default: all")
     for k, v in dict(de=128, layers=4, heads=4, ffn_mult=4, conv_kernel=15, pool_stages=3, seed=0).items():
         p.add_argument("--" + k.replace("_", "-"), type=int, default=v, help="random-init architecture")
     run(p.parse_args(argv))

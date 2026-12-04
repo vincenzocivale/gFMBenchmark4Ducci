@@ -49,11 +49,34 @@ def toy(n, signal):
 
 def test_probe_learns_and_ignores_noise():
     dev = torch.device("cpu")
-    for signal, check in ((True, lambda m: m > 0.9), (False, lambda m: abs(m) < 0.15)):
-        x, y = toy(30000, signal)
-        fit, val = torch.arange(20000), torch.arange(20000, 30000)
-        x = probe.standardise(x, fit)
-        assert check(probe.fit_probe([x], y, fit, val, 3, dev))
+    for n in (300, 3000):                                             # few rows (more columns than rows per class) and many
+        for signal, check in ((True, lambda m: m > 0.9), (False, lambda m: abs(m) < 0.15)):
+            x, y = toy(n + 2000, signal)
+            fit, val = np.arange(n), np.arange(n, n + 2000)
+            x = probe.standardise(x, torch.from_numpy(fit))
+            mcc, lam = probe.ridge_probe([x[:, :8], x[:, 8:]], y.numpy(), fit, val, 3, dev)
+            assert check(mcc) and lam in probe.LAMBDAS, (n, signal, mcc)
+
+
+def test_ridge_matches_the_closed_form_and_cv_uses_fit_rows_only():
+    x, y = toy(900, True)
+    y = y.numpy()
+    fit, val = np.arange(600), np.arange(600, 900)
+    x = probe.standardise(x.clone(), torch.from_numpy(fit))
+    fold = probe.cv_folds(y[fit])
+    assert sorted(set(fold)) == [0, 1, 2] and abs((fold == 0).sum() - 200) <= 2
+    mcc, lam = probe.ridge_probe([x], y, fit, val, 3, torch.device("cpu"), fold)
+    X = x[fit].double().numpy()
+    T = np.eye(3)[y[fit]] - np.bincount(y[fit], minlength=3) / 600
+    W = np.linalg.solve(X.T @ X + lam * 600 * np.eye(20), X.T @ T)
+    pred = (x[val].double().numpy() @ W + np.bincount(y[fit], minlength=3) / 600).argmax(1)
+    from sklearn.metrics import matthews_corrcoef
+    assert abs(mcc - matthews_corrcoef(y[val], pred)) < 1e-6
+    y2 = y.copy()
+    y2[val] = (y2[val] + 1) % 3                                       # other validation labels: the chosen lambda must not move
+    assert probe.ridge_probe([x], y2, fit, val, 3, torch.device("cpu"), fold)[1] == lam
+    big = probe.cv_folds(np.random.default_rng(0).integers(0, 2, 50000))
+    assert (big >= 0).sum() in range(19990, 20011) and (big == -1).sum() > 0
 
 
 def test_run_resumes_and_compare(tmp_path, monkeypatch):
@@ -66,7 +89,6 @@ def test_run_resumes_and_compare(tmp_path, monkeypatch):
         return seqs, r.integers(0, 2, 60), 2, np.arange(40), np.arange(40, 60)
 
     monkeypatch.setattr(probe, "load_split", fake)
-    monkeypatch.setattr(probe, "EPOCHS", 2)
     args = ["--random-init", "--device", "cpu", "--de", "16", "--layers", "2", "--heads", "2", "--conv-kernel", "5",
             "--pool-stages", "2", "--datasets", "a/x", "b/yy", "--out", str(tmp_path / "r1")]
     probe.main(args)
@@ -75,9 +97,9 @@ def test_run_resumes_and_compare(tmp_path, monkeypatch):
     assert calls == ["a/x", "b/yy"]                                   # everything skipped
     df = pd.read_csv(tmp_path / "r1" / "probe.csv")
     assert list(df.columns[:5]) == ["dataset", "n_fit", "n_val", "median_len", "mcc_6mer"] and len(df) == 2
-    assert "mcc_cat_L2" in df and "mcc_emb_L0" in df
+    assert "mcc_cat_L2" in df and "mcc_emb_L0" in df and "lam_6mer" in df
     md = (tmp_path / "r1" / "probe.md").read_text()
-    assert "nan" not in md and md.count("\n| ") == 4                  # header row, separator, layers 0..2 minus first "\n"
+    assert "nan" not in md and "Chosen ridge penalties" in md
 
     r2 = tmp_path / "r2"
     r2.mkdir()
