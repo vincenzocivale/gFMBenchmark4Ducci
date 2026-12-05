@@ -151,12 +151,13 @@ def train_one(name, seed, a, chans, data, dev):
     torch.manual_seed(seed)
     gen = torch.Generator().manual_seed(seed)
     model = registry()[a.model].build(chans, n_classes, a, feats).to(dev)
-    step = load_init(model, a) if a.init_from else None
+    step = load_init(getattr(model, "pre", model), a) if a.init_from else None   # cnndual: only the pretrained copy
     if stats is not None:
         model.frontend.set_standardizer(stats)
     mult = getattr(a, "encoder_lr_mult", 1.0)          # head at lr, everything else at lr * mult (pretrained encoders)
-    head = [p for n, p in model.named_parameters() if n.startswith("encoder.head.")]
-    rest = [p for n, p in model.named_parameters() if not n.startswith("encoder.head.")]
+    slow = (lambda n: n.startswith("pre.")) if hasattr(model, "pre") else (lambda n: not n.startswith("encoder.head."))
+    head = [p for n, p in model.named_parameters() if not slow(n)]
+    rest = [p for n, p in model.named_parameters() if slow(n)]
     opt = torch.optim.AdamW([{"params": rest, "lr": a.lr * mult}, {"params": head, "lr": a.lr}], lr=a.lr, weight_decay=a.wd)
 
     mb = micro_bs(a)
@@ -197,7 +198,7 @@ def train_one(name, seed, a, chans, data, dev):
 def run_val(a):
     names = a.datasets or list_datasets(a.data_root)
     assert a.datasets or len(names) == N_DEV_DATASETS, f"expected {N_DEV_DATASETS} datasets, found {len(names)}"
-    assert not a.init_from or a.model == "cnn", f"--init-from is only for --model cnn (got {a.model})"
+    assert not a.init_from or a.model in ("cnn", "cnndual"), f"--init-from is only for --model cnn or cnndual (got {a.model})"
     out = Path(a.out or default_out(a))
     chans = channels(a.k, a.wins, a.overlap)
     if a.dry_run:

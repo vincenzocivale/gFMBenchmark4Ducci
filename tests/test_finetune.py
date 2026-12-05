@@ -103,3 +103,24 @@ def test_centre_pooling_reads_the_middle_and_ignores_padding():
     both = m(cnn.get_batch(data, torch.arange(2), "cpu"))
     alone = m(cnn.get_batch(cnn.encode(seqs[1:]), torch.arange(1), "cpu"))
     assert torch.allclose(both[1], alone[0], atol=1e-5)
+
+
+def test_cnndual_loads_only_the_pretrained_copy(tmp_path):
+    import argparse, torch
+    from kmerbench.models import cnndual
+    from shuffle_pretrain.models import Discriminator
+    from training_scripts.cli import parse
+    from training_scripts.train import load_init
+    a = parse(["val", "--model", "cnndual", "--layers", "1", "--de", "32", "--heads", "2", "--pool", "cls+centre"])
+    torch.manual_seed(0)
+    d = Discriminator(64, de=32, layers=1, heads=2)
+    cfg = {k: getattr(a, k) for k in ("de", "layers", "heads", "ffn_mult", "conv_kernel", "pool_stages")}
+    torch.save({"model": d.state_dict(), "config": cfg, "step": 7}, tmp_path / "model.pt")
+    a.init_from = str(tmp_path / "model.pt")
+    m = cnndual.build(None, 2, a, None)
+    assert load_init(m.pre, a) == 7
+    assert torch.equal(m.pre.first.weight, d.net.first.weight) and not torch.equal(m.fresh.first.weight, d.net.first.weight)
+    assert m.head.in_features == 4 * 32
+    data = __import__("kmerbench.models.cnn", fromlist=["cnn"]).encode(["ACGT" * 30])
+    from kmerbench.models.cnn import get_batch
+    assert m(get_batch(data, torch.arange(1), "cpu")).shape == (1, 2)

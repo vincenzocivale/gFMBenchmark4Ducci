@@ -71,14 +71,18 @@ class Encoder(nn.Module):
 
     def forward(self, x, pos, valid):
         # → logits (B, n_classes)
+        return self.head(self.features(x, pos, valid))
+
+    def features(self, x, pos, valid):
+        # → what the head reads (B, de or 2 de), following self.pool
         h = self.states(x, pos, valid)
         if self.pool == "cls":
-            return self.head(h[:, 0])
+            return h[:, 0]
         n = valid.sum(1)                                                   # valid tokens are a prefix (no N inside)
         idx = 1 + (n // 2)[:, None] + torch.arange(-1, 2, device=h.device)[None]          # +1: CLS first
         idx = torch.minimum(idx.clamp(min=1), n[:, None].clamp(min=1))
         centre = torch.gather(h, 1, idx[..., None].expand(-1, -1, h.shape[2])).mean(1)
-        return self.head(centre if self.pool == "centre" else torch.cat([h[:, 0], centre], 1))
+        return centre if self.pool == "centre" else torch.cat([h[:, 0], centre], 1)
 
 
 def from_args(n_classes, a):
