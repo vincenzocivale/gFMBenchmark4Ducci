@@ -125,8 +125,11 @@ class CNN(nn.Module):
 
 
 def build(chans, n_classes, a, feats):
-    return CNN(n_classes, a.de, a.conv_kernel, a.pool_stages, a.layers, a.heads, a.ffn_mult, a.pe, a.pe_args,
-               a.cnn_block, a.cnn_width, a.stage_blocks)
+    m = CNN(n_classes, a.de, a.conv_kernel, a.pool_stages, a.layers, a.heads, a.ffn_mult, a.pe, a.pe_args,
+            a.cnn_block, a.cnn_width, a.stage_blocks)
+    if getattr(a, "pool", "cls") != "cls":
+        m.encoder.set_pool(a.pool)
+    return m
 
 
 def tag(a):
@@ -134,4 +137,5 @@ def tag(a):
     extra = ("" if a.cnn_block == "simple" else f"_{a.cnn_block}") \
         + ("" if a.cnn_width in (None, a.de) else f"_width{a.cnn_width}") \
         + ("" if a.stage_blocks == 1 else f"_x{a.stage_blocks}blocks")
+    extra += "" if getattr(a, "pool", "cls") == "cls" else f"_read-{a.pool}"
     return f"_conv{a.conv_kernel}_pool{2 ** a.pool_stages}{extra}" + encoder.tag(a)

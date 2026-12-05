@@ -6,15 +6,16 @@
 set -u
 export PYTHONNOUSERSITE=1 PYTHONPATH=src CUDA_VISIBLE_DEVICES=${1:-0} OMP_NUM_THREADS=4
 PY=${PYTHON:-python}; shift || true
+POOL=${POOL:-cls}; OUT=results/fewlabels_poslr${POOL/cls/}; OUT=${OUT/+/_}
 CFGS=${@:-configs/finetune/cnn_L4_random.yaml configs/finetune/cnn_L4_joint_k4_seg.yaml configs/finetune/cnn_L4_mlm_base.yaml configs/finetune/cnn_L4_shuffle_seg_k3.yaml}
 LOGS=logs/poslr_$(date +%Y%m%d_%H%M); mkdir -p "$LOGS"
 for cfg in $CFGS; do
   ck=$(sed -n 's/^init_from: *//p' "$cfg"); [ -n "$ck" ] && [ ! -f "$ck" ] && { echo "skipped $cfg"; continue; }
   name=$(basename "$cfg" .yaml)
-  ( $PY -m training_scripts val --config "$cfg" --fit-rows 500 --bs 32 --lr 1e-3 --encoder-lr-mult 0.1 --out results/fewlabels_poslr/fit500/$name
-    [ -z "$ck" ] && $PY -m training_scripts val --config "$cfg" --fit-rows 500 --bs 32 --lr 1e-3 --out results/fewlabels_poslr/fit500/${name}_lr1e-3
+  ( $PY -m training_scripts val --config "$cfg" --fit-rows 500 --bs 32 --lr 1e-3 --encoder-lr-mult 0.1 --pool $POOL --out $OUT/fit500/$name
+    [ -z "$ck" ] && $PY -m training_scripts val --config "$cfg" --fit-rows 500 --bs 32 --lr 1e-3 --pool $POOL --out $OUT/fit500/${name}_lr1e-3
   ) > "$LOGS/$name.log" 2>&1 &
 done
-( while true; do echo "step $(ls results/fewlabels_poslr/fit500/*/*__s*.json 2>/dev/null | wc -l)/290  $(date '+%F %H:%M')"; sleep 300; done ) &
+( while true; do echo "step $(ls $OUT/fit500/*/*__s*.json 2>/dev/null | wc -l)/290  $(date '+%F %H:%M')"; sleep 300; done ) &
 MON=$!; wait $(jobs -p | grep -v $MON) 2>/dev/null; kill $MON 2>/dev/null
-$PY scripts/compare_runs.py results/fewlabels_poslr/fit500/cnn_L4_random $(ls -d results/fewlabels_poslr/fit500/*/ | grep -v "cnn_L4_random/$") --out results/fewlabels_poslr/fit500
+$PY scripts/compare_runs.py $OUT/fit500/cnn_L4_random $(ls -d $OUT/fit500/*/ | grep -v "cnn_L4_random/$") --out $OUT/fit500

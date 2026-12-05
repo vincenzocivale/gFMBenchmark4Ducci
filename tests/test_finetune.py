@@ -89,3 +89,17 @@ def test_encoder_lr_mult_groups_and_folder(capsys):
     a = parse(["val", "--model", "cnn", "--encoder-lr-mult", "0.1"])
     assert a.encoder_lr_mult == 0.1 and default_out(a).endswith("_elr0.1")
     assert "_elr" not in default_out(parse(["val", "--model", "cnn"]))
+
+
+def test_centre_pooling_reads_the_middle_and_ignores_padding():
+    import torch
+    from kmerbench.models import cnn
+    torch.manual_seed(0)
+    m = cnn.CNN(2, 32, 5, 2, 1, 2, 2).eval()
+    m.encoder.set_pool("cls+centre")
+    assert m.encoder.head.in_features == 64
+    seqs = ["ACGT" * 40, "GATTACA" * 10]
+    data = cnn.encode(seqs)
+    both = m(cnn.get_batch(data, torch.arange(2), "cpu"))
+    alone = m(cnn.get_batch(cnn.encode(seqs[1:]), torch.arange(1), "cpu"))
+    assert torch.allclose(both[1], alone[0], atol=1e-5)

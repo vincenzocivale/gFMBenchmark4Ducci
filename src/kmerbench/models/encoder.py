@@ -59,9 +59,26 @@ class Encoder(nn.Module):
             x = blk(x, self.pe, pos, mask)
         return self.norm(x)
 
+    pool = "cls"
+
+    def set_pool(self, pool):
+        # what the head reads: "cls" (default), "centre" (mean of the 3 valid tokens around the middle of the sequence),
+        # "cls+centre" (both, concatenated). Position-sensitive tasks (splice sites, centred elements) need the centre.
+        assert pool in ("cls", "centre", "cls+centre"), pool
+        self.pool = pool
+        if pool == "cls+centre":
+            self.head = nn.Linear(2 * self.head.in_features, self.head.out_features)
+
     def forward(self, x, pos, valid):
-        # → logits (B, n_classes) from the CLS state
-        return self.head(self.states(x, pos, valid)[:, 0])
+        # → logits (B, n_classes)
+        h = self.states(x, pos, valid)
+        if self.pool == "cls":
+            return self.head(h[:, 0])
+        n = valid.sum(1)                                                   # valid tokens are a prefix (no N inside)
+        idx = 1 + (n // 2)[:, None] + torch.arange(-1, 2, device=h.device)[None]          # +1: CLS first
+        idx = torch.minimum(idx.clamp(min=1), n[:, None].clamp(min=1))
+        centre = torch.gather(h, 1, idx[..., None].expand(-1, -1, h.shape[2])).mean(1)
+        return self.head(centre if self.pool == "centre" else torch.cat([h[:, 0], centre], 1))
 
 
 def from_args(n_classes, a):
