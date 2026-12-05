@@ -74,6 +74,8 @@ def build_parser():
     g.add_argument("--bs", type=int, default=256, help="rows per optimizer step (effective batch)")
     g.add_argument("--micro-bs", type=int, help="rows per forward pass, gradients accumulated up to --bs (default: --bs); memory only, same training")
     g.add_argument("--lr", type=float, default=1e-3)
+    g.add_argument("--encoder-lr-mult", type=float, default=1.0,
+                   help="learning rate of everything but the classification head = lr * this (e.g. 0.1 for a pretrained encoder)")
     g.add_argument("--wd", type=float, default=0.01)
     g.add_argument("--bf16", action=argparse.BooleanOptionalAction, default=True,
                    help="bf16 mixed precision on CUDA (default); --no-bf16 for fp32 (output folder gets _fp32)")

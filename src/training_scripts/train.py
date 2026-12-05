@@ -140,6 +140,7 @@ def default_out(a):
     front = f"_k{j(a.k)}_w{j(a.wins)}_o{j(a.overlap)}" if registry()[a.model].INPUT in ("slkt", "both") else ""
     shuf = f"_shufk{a.shuffle_k}" + (f"c{a.shuffle_cell}" if a.shuffle_cell else "") if a.shuffle_k else ""   # docs/shuffle.md
     init = f"_init-{Path(a.init_from).parent.name}" if a.init_from else ""
+    init += f"_elr{a.encoder_lr_mult:g}" if getattr(a, "encoder_lr_mult", 1.0) != 1.0 else ""
     few = f"_fit{a.fit_rows}" + (f"s{a.fit_rows_seed}" if a.fit_rows_seed else "") if a.fit_rows else ""
     return f"results/val_{a.model}{front}_de{a.de}" + registry()[a.model].tag(a) + init + few + shuf + ("" if a.bf16 else "_fp32")
 
@@ -153,7 +154,10 @@ def train_one(name, seed, a, chans, data, dev):
     step = load_init(model, a) if a.init_from else None
     if stats is not None:
         model.frontend.set_standardizer(stats)
-    opt = torch.optim.AdamW(model.parameters(), lr=a.lr, weight_decay=a.wd)
+    mult = getattr(a, "encoder_lr_mult", 1.0)          # head at lr, everything else at lr * mult (pretrained encoders)
+    head = [p for n, p in model.named_parameters() if n.startswith("encoder.head.")]
+    rest = [p for n, p in model.named_parameters() if not n.startswith("encoder.head.")]
+    opt = torch.optim.AdamW([{"params": rest, "lr": a.lr * mult}, {"params": head, "lr": a.lr}], lr=a.lr, weight_decay=a.wd)
 
     mb = micro_bs(a)
 

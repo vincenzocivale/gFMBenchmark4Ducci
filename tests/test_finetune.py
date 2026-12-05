@@ -81,3 +81,11 @@ def test_init_from_only_for_cnn():
 def test_default_out_unchanged_without_init():
     a = parse(["val", "--model", "cnn"])
     assert a.init_from is None and "_init" not in default_out(a)
+
+
+def test_encoder_lr_mult_groups_and_folder(capsys):
+    from training_scripts.cli import parse
+    from training_scripts.train import default_out
+    a = parse(["val", "--model", "cnn", "--encoder-lr-mult", "0.1"])
+    assert a.encoder_lr_mult == 0.1 and default_out(a).endswith("_elr0.1")
+    assert "_elr" not in default_out(parse(["val", "--model", "cnn"]))
