@@ -108,7 +108,8 @@ def predict(model, feats, y, idx, a, dev):
 def default_out(a):
     j = lambda v: "-".join(map(str, dict.fromkeys(v)))          # one value if all channels share it
     front = f"_k{j(a.k)}_w{j(a.wins)}_o{j(a.overlap)}" if registry()[a.model].INPUT == "slkt" else ""
-    return f"results/val_{a.model}{front}_de{a.de}" + registry()[a.model].tag(a) + ("" if a.bf16 else "_fp32")
+    return f"results/val_{a.model}{front}_de{a.de}" + registry()[a.model].tag(a) \
+        + (f"_warmup{a.warmup_steps}" if getattr(a, "warmup_steps", 0) else "") + ("" if a.bf16 else "_fp32")
 
 
 def train_one(name, seed, a, chans, data, dev):
@@ -120,6 +121,9 @@ def train_one(name, seed, a, chans, data, dev):
     if stats is not None:
         model.frontend.set_standardizer(stats)
     opt = torch.optim.AdamW(model.parameters(), lr=a.lr, weight_decay=a.wd)
+    # linear learning-rate warmup over the first warmup_steps optimizer steps, then constant lr (0 = no warmup)
+    warm = getattr(a, "warmup_steps", 0) or 0
+    sched = torch.optim.lr_scheduler.LambdaLR(opt, lambda step: min(1.0, (step + 1) / warm) if warm else 1.0)
 
     mb = micro_bs(a)
 
@@ -127,6 +131,7 @@ def train_one(name, seed, a, chans, data, dev):
         # one optimizer step per batch of a.bs rows, gradients accumulated over micro-batches of mb rows
         model.train()
         order = fit_idx[torch.randperm(len(fit_idx), generator=gen).numpy()]
+        norms = []
         for i in range(0, len(order), a.bs):
             rows = order[i:i + a.bs]
             opt.zero_grad()
@@ -137,8 +142,10 @@ def train_one(name, seed, a, chans, data, dev):
                 loss = nn.functional.cross_entropy(logits.float(), yb.to(dev)) * (len(yb) / len(rows))
                 loss.backward()
                 total += loss.item()
+            norms.append(torch.nn.utils.clip_grad_norm_(model.parameters(), float("inf")))   # diagnostic only, no clipping
             opt.step()
-        return {"train_loss_last": total}
+            sched.step()
+        return {"train_loss_last": total, "grad_norm_mean": float(torch.stack(norms).float().mean())}
 
     min_ep, max_ep = epoch_budget(len(fit_idx), a)
     best, best_epoch, history = fit(max_ep, a.patience, train_epoch,

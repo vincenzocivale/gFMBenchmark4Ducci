@@ -259,13 +259,27 @@ def test_cnn_ntv3_channels_and_avgpool_ignores_padding():
 
 def test_cnn_dry_run_and_queue_configs(capsys):
     main(["val", "--config", "configs/cnn_search/1_simple_x8.yaml", "--datasets", "x", "--dry-run"])
-    assert "output folder: results/val_cnn_de128_conv15_pool8_L2_H4_ffn4_rope\n" in capsys.readouterr().out
+    assert "output folder: results/val_cnn_de128_conv15_pool8_L2_H4_ffn4_rope_warmup1000\n" in capsys.readouterr().out
     main(["val", "--config", "configs/cnn_search/1_simple_x8.yaml", "--datasets", "x", "--dry-run", "--cnn-block",
-          "ntv3", "--pool-stages", "7", "--cnn-width", "256", "--stage-blocks", "2"])
+          "ntv3", "--pool-stages", "7", "--cnn-width", "256", "--stage-blocks", "2", "--warmup-steps", "0"])
     assert "results/val_cnn_de128_conv15_pool128_ntv3_width256_x2blocks_L2_H4_ffn4_rope\n" in capsys.readouterr().out
     main(["val", "--config", "configs/window_search/7_w16-64-256.yaml", "--datasets", "x", "--dry-run"])
     out = capsys.readouterr().out
     assert "results/val_transformer_k3-4_w16-64-256_o0.5-0.3_de128_L2_H4_ffn4_rope" in out and "k3 w64 o0.5 step 32" in out
+
+
+def test_warmup_schedule_ramps_then_constant():
+    # train_one's schedule: lr grows linearly over warmup_steps optimizer steps, then stays at lr
+    import torch
+    opt = torch.optim.AdamW([torch.nn.Parameter(torch.zeros(1))], lr=1e-3)
+    warm = 4
+    sched = torch.optim.lr_scheduler.LambdaLR(opt, lambda step: min(1.0, (step + 1) / warm) if warm else 1.0)
+    lrs = []
+    for _ in range(6):
+        lrs.append(opt.param_groups[0]["lr"])
+        opt.step()
+        sched.step()
+    assert [round(v / 1e-3, 2) for v in lrs] == [0.25, 0.5, 0.75, 1.0, 1.0, 1.0]
 
 
 def test_fit_waits_min_epochs_on_a_plateau():

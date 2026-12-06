@@ -1,0 +1,59 @@
+=== configs/cnn_search/1_simple_x8.yaml warmup1000
+[1/4] tf/Human_TFBS_1
+  seed 42: val MCC 0.557, best epoch 4, 45.2s
+  seed 43: val MCC 0.549, best epoch 4, 45.7s
+  seed 44: val MCC 0.546, best epoch 4, 47.8s
+  val MCC 0.551 ± 0.006
+[2/4] EMP/Yeast_H3K4me1
+  seed 42: val MCC 0.345, best epoch 5, 165.9s
+  seed 43: val MCC 0.322, best epoch 3, 168.1s
+  seed 44: val MCC 0.314, best epoch 2, 172.2s
+  val MCC 0.327 ± 0.016
+[3/4] deep4mc/C.elegans_4mC
+  seed 42: val MCC 0.765, best epoch 3, 115.1s
+  seed 43: val MCC 0.773, best epoch 3, 113.8s
+  seed 44: val MCC 0.774, best epoch 5, 111.5s
+  val MCC 0.771 ± 0.005
+[4/4] iDHS-EL/DNase_I
+  seed 42: val MCC 0.609, best epoch 51, 80.1s
+  seed 43: val MCC 0.570, best epoch 672, 81.1s
+  seed 44: val MCC 0.599, best epoch 27, 78.8s
+  val MCC 0.593 ± 0.020
+
+/tmp/claude-1000/s/681590642424/scratchpad/sanity/1_simple_x8__warmup1000 (seeds [42, 43, 44]): validation MCC, mean over datasets; seed_std = mean per-dataset std across seeds
+       band  n_datasets    MCC  seed_std
+        all           4 0.5603    0.0118
+     <60 bp           1 0.7710    0.0049
+  60-400 bp           2 0.5717    0.0129
+400-2000 bp           1 0.3269    0.0163
+  >=2000 bp           0    NaN       NaN
+=== configs/window_search/8_w16-256-global.yaml warmup1000
+[1/4] tf/Human_TFBS_1
+  seed 42: val MCC 0.552, best epoch 1, 19.3s
+  seed 43: val MCC 0.556, best epoch 1, 18.3s
+  seed 44: val MCC 0.553, best epoch 1, 18.3s
+  val MCC 0.553 ± 0.002
+[2/4] EMP/Yeast_H3K4me1
+  seed 42: val MCC 0.381, best epoch 24, 45.3s
+  seed 43: val MCC 0.383, best epoch 28, 46.7s
+  seed 44: val MCC 0.413, best epoch 39, 59.5s
+  val MCC 0.392 ± 0.018
+[3/4] deep4mc/C.elegans_4mC
+  seed 42: val MCC 0.478, best epoch 2, 51.7s
+  seed 43: val MCC 0.459, best epoch 2, 52.3s
+  seed 44: val MCC 0.470, best epoch 2, 52.1s
+  val MCC 0.469 ± 0.009
+[4/4] iDHS-EL/DNase_I
+  seed 42: val MCC 0.648, best epoch 39, 25.3s
+  seed 43: val MCC 0.570, best epoch 29, 25.7s
+  seed 44: val MCC 0.638, best epoch 21, 25.9s
+  val MCC 0.619 ± 0.042
+
+/tmp/claude-1000/s/681590642424/scratchpad/sanity/8_w16-256-global__warmup1000 (seeds [42, 43, 44]): validation MCC, mean over datasets; seed_std = mean per-dataset std across seeds
+       band  n_datasets    MCC  seed_std
+        all           4 0.5083    0.0179
+     <60 bp           1 0.4690    0.0093
+  60-400 bp           2 0.5859    0.0222
+400-2000 bp           1 0.3925    0.0178
+  >=2000 bp           0    NaN       NaN
+SANITY_DONE

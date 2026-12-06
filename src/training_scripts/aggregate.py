@@ -12,18 +12,27 @@ from .data import EXTRA, N_DEV_DATASETS
 from .report import BANDS, mcc_table
 
 
+def cnn_label(c: dict) -> str:
+    # stem block, kernel, downsampling, width and blocks per stage (options absent from older runs = their defaults)
+    width = c.get("cnn_width") or c["de"]
+    return (f"one-hot {c.get('cnn_block', 'simple')} conv{c['conv_kernel']} pool x{2 ** c['pool_stages']} de{c['de']}"
+            + (f" width{width}" if width != c["de"] else "")
+            + (f" x{c['stage_blocks']}blocks" if c.get("stage_blocks", 1) != 1 else ""))
+
+
 def run_row(folder: Path) -> dict:
     s = pd.read_csv(folder / "val_summary.csv")
     cfg = json.loads(next(folder.glob("*__s*.json")).read_text())
     c, first = cfg["config"], cfg
     t = mcc_table(s).set_index("band")
     j = lambda v: "-".join(map(str, v))
-    row = {"run": folder.name, "model": c["model"],
-           "front_end": (f"one-hot conv{c['conv_kernel']} pool x{2 ** c['pool_stages']} de{c['de']}" if c["model"] == "cnn"
+    # the SLKT model is registered as "transformer" (historical name); both front-ends feed the same transformer encoder
+    row = {"run": folder.name, "front_end_type": {"transformer": "slkt"}.get(c["model"], c["model"]),
+           "front_end": (cnn_label(c) if c["model"] == "cnn"
                          else f"k{j(c['k'])} w{j(c['wins'])} o{j(c['overlap'])} de{c['de']}"),
            "encoder": (f"L{c['layers']} H{c['heads']} ffn{c['ffn_mult']} {c['pe']}" if c["model"] in ("transformer", "cnn")
                        else ""),
-           "precision": first.get("precision", ""), "n_datasets": len(s), "complete": len(s) == N_DEV_DATASETS,
+           "warmup_steps": c.get("warmup_steps", 0), "precision": first.get("precision", ""), "n_datasets": len(s), "complete": len(s) == N_DEV_DATASETS,
            "seeds": len([col for col in s.columns if re.fullmatch(r"MCC_s\d+", col)]),
            "MCC_all": t.loc["all", "MCC"], **{f"MCC {b}": t.loc[b, "MCC"] for b, _, _ in BANDS},
            "seed_std": t.loc["all", "seed_std"]}

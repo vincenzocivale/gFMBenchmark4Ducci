@@ -71,7 +71,7 @@ results of the current protocol (not `results/old_protocol/`).
 **CNN + RoPE baseline, 10 configurations** (`configs/cnn_search/`):
 - round 1, 6 configurations: stem block {simple: conv–LayerNorm–GELU + max pool, constant width; NTv3: pre-LN conv +
   residual pointwise conv, average pool, channels growing from width/4 to width} × downsampling {×8, ×32, ×128}
-  (3, 5, 7 pooling stages); first kernel 15.
+  (3, 5, 7 pooling stages); first kernel 15; 1000-step lr warmup (see "Learning-rate warmup").
 - round 2, 4 configurations, on the round-1 configuration with the highest mean validation MCC over the 58 datasets
   (no tie rule: for a baseline, the strongest configuration): first kernel 9 and 21; 2 conv blocks per stage; stem
   width 256 projected to de 128.
@@ -98,7 +98,8 @@ LayerNorm and the loss run in fp32; k-mer counting, the StandardScaler and the m
 
 ## Training and early stopping
 
-- AdamW, constant lr 1e-3, weight decay 0.01, for every method.
+- AdamW, constant lr 1e-3, weight decay 0.01, for every method; the CNN + RoPE baseline adds a 1000-step linear
+  warmup (see "Learning-rate warmup" below).
 - Early stopping on validation MCC with patience 10, but **never before 30 epochs and 3000 optimizer steps**
   (`--min-epochs 30 --min-steps 3000`): minimum epochs = max(30, ⌈3000 / steps per epoch⌉). At most 100 epochs, raised
   to minimum + patience when the minimum is larger. The rules apply to every method and every dataset.
@@ -113,6 +114,33 @@ LayerNorm and the loss run in fp32; k-mer counting, the StandardScaler and the m
   The rule changes training on every dataset with fewer than 25,600 training rows (42 of 58).
 - The best epoch (highest validation MCC) is restored, so a longer minimum cannot lower the validation MCC of a run.
 - Each result JSON records the effective budget (`min_epochs_eff`, `max_epochs_eff`).
+
+### Learning-rate warmup
+
+- **CNN + RoPE: linear warmup over the first 1000 optimizer steps**, then constant lr 1e-3 (`warmup_steps: 1000` in
+  `configs/cnn_search/`). **SLKT: no warmup.** The step counter runs over the whole training, so on a small dataset
+  the warmup spans several epochs (inside the 3000-step minimum).
+- Why the CNN needs it: without warmup, many CNN runs of round 1 never left the initial plateau (loss ln 2, validation
+  MCC ≈ 0) within the whole budget: runs with validation MCC < 0.05, out of 174 per configuration, 68 (simple ×32),
+  36 (NTv3 ×32), 130 (simple ×128), 99 (NTv3 ×128), and isolated runs at ×8 (simple ×8, `EMP/Yeast_H3K4me1` seed 42:
+  0.000, the other seeds 0.33). It is an optimization failure, not a loss of information by downsampling: with warmup
+  the same configurations learn on every seed and come close to ×8. Those runs are kept in
+  `results/protocol_checks/cnn_round1_no_warmup` and are not used for any choice.
+- Why per method: warmup was tested on both front-ends, on 4 pilot datasets (`tf/Human_TFBS_1`, `EMP/Yeast_H3K4me1`,
+  `deep4mc/C.elegans_4mC`, `iDHS-EL/DNase_I`) × 3 seeds, with 0, 200 and 1000 steps. Mean validation MCC over the 4:
+
+  | | no warmup | 200 steps | 1000 steps |
+  |---|---|---|---|
+  | CNN simple ×128 | 9 of 9 runs at MCC ≈ 0 (first 3 datasets) | 4 of 12 runs at MCC ≈ 0 | all runs learn (first 3 datasets: 0.540 / 0.355 / 0.767) |
+  | CNN NTv3 ×32 | 5 of 9 runs at MCC ≈ 0 (first 3 datasets) | all runs learn | all runs learn |
+  | CNN simple ×8 | 1 run at 0.000 | – | all runs learn, 0.561 (DNase_I 0.407 → 0.593) |
+  | SLKT 16+256+global | 0.529 | 0.525 | 0.508 (−0.02 on each of the 4 datasets) |
+
+  200 steps do not unblock every CNN stem; 1000 steps do, and cost SLKT 0.02 on every pilot dataset (SLKT reaches its
+  best validation MCC within the first 1–2 epochs, when the warmup keeps the lr low). Each front-end therefore uses the
+  setting under which it trains best; a lower constant lr (3e-4, no warmup) was also tried on the CNN and left one run
+  of 9 at MCC 0.11. Pilot runs and logs: `results/protocol_checks/warmup_pilot`.
+- Models combining both front-ends (CNN + SLKT) get the same pilot test (0 / 200 / 1000 steps) before their search.
 
 Superseded protocol: the first window search (SLKT window sets, the global channel and the first CNN + RoPE run) used
 30 epochs as the only minimum. Those results are kept in `results/old_protocol/` for reference and are not used for any
