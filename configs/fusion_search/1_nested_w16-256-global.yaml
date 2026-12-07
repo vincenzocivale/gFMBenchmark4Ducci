@@ -1,0 +1,15 @@
+# SLKT search, round 2 (channel fusion): nested fusion (models/nested.py) on 16 + 256 + global.
+# One token per 256 bp region = embedding of the w256 window + aggregator over the 31 w16 windows it contains (in
+# order, p = 32 each); the global channel is one extra token at position 0, like the CLS. w256 overlap 0.5 (step 128)
+# so that the regions lie on the w16 grid (step 8).
+model: nested
+k: [3, 4, 6]
+wins: [16, 256, 0]
+overlap: [0.5, 0.5, 0.0]
+fine_dim: 32
+de: 128
+layers: 2
+heads: 4
+ffn_mult: 4
+pe: rope
+seeds: [42, 43, 44]

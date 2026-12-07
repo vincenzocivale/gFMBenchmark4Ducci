@@ -39,19 +39,25 @@ def build_parser():
     g.add_argument("--wins", type=int, nargs="+", default=[256, 16], help="window sizes in bp; 0 = one window over the whole sequence")
     g.add_argument("--overlap", type=float, nargs="+", default=[0.3, 0.5], help="one value for all channels, or one per window")
     g.add_argument("--de", type=int, default=128, help="token dimension")
+    g.add_argument("--fine-dim", type=int, default=32,
+                   help="models nested, mixed: token width p of the fine channel before the region aggregator")
     g = r.add_argument_group("transformer (downstream encoder)")
     g.add_argument("--layers", type=int, default=2)
     g.add_argument("--heads", type=int, default=4)
     g.add_argument("--ffn-mult", type=int, default=4, help="feed-forward hidden size = ffn_mult * de")
     g.add_argument("--pe", default="rope", help="positional encoding on window centres in bp, see `python -m training_scripts pes`")
     g.add_argument("--pe-arg", action="append", default=[], metavar="KEY=VALUE", help="PE constructor argument")
-    g = r.add_argument_group("cnn (convolutional stem on one-hot, model cnn)")
+    g = r.add_argument_group("cnn (convolutional stem on one-hot, models cnn, mixed)")
     g.add_argument("--conv-kernel", type=int, default=15, help="width of the first convolution")
     g.add_argument("--pool-stages", type=int, default=3, help="conv + pool x2 stages: tokens every 2^stages bp")
     g.add_argument("--cnn-block", default="simple", choices=["simple", "ntv3"],
                    help="simple: conv-LN-GELU + maxpool, constant width; ntv3: NTv3 ConvTowerBlock (pre-LN conv + "
                         "residual pointwise conv, avgpool, channels growing from width/4 to width)")
-    g.add_argument("--cnn-width", type=int, help="stem channels (ntv3: last stage); default de, projected to de otherwise")
+    g.add_argument("--cnn-width", type=int, help="stem channels (ntv3: last stage); default de, projected to de otherwise. "
+                        "Model mixed with window channels: default --fine-dim, tokens projected to --fine-dim per bin")
+    g.add_argument("--mix-fusion", default="seq", choices=["seq", "region"],
+                   help="model mixed with window channels: seq = CNN tokens and SLKT region tokens in one sequence; "
+                        "region = CNN tokens of each region fused into its token by an MLP")
     g.add_argument("--stage-blocks", type=int, default=1, help="conv blocks per stage, before each pooling")
     g = r.add_argument_group("training")
     g.add_argument("--epochs", type=int, default=100)
@@ -65,6 +71,9 @@ def build_parser():
     g.add_argument("--lr", type=float, default=1e-3)
     g.add_argument("--warmup-steps", type=int, default=0,
                    help="linear learning-rate warmup over this many optimizer steps, then constant lr (0 = none)")
+    g.add_argument("--kmer-lr-mult", type=float, default=1.0,
+                   help="model mixed: learning rate of the k-mer branch = lr * this (against greedy learning: the "
+                        "k-mer branch fits fast and starves the CNN); 1 = same lr for all")
     g.add_argument("--wd", type=float, default=0.01)
     g.add_argument("--bf16", action=argparse.BooleanOptionalAction, default=True,
                    help="bf16 mixed precision on CUDA (default); --no-bf16 for fp32 (output folder gets _fp32)")

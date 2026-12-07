@@ -27,10 +27,19 @@ def run_row(folder: Path) -> dict:
     t = mcc_table(s).set_index("band")
     j = lambda v: "-".join(map(str, v))
     # the SLKT model is registered as "transformer" (historical name); both front-ends feed the same transformer encoder
-    row = {"run": folder.name, "front_end_type": {"transformer": "slkt"}.get(c["model"], c["model"]),
+    local = any(w > 0 for w in c.get("wins", []))
+    slkt = f"k{j(c['k'])} w{j(c['wins'])} o{j(c['overlap'])} de{c['de']}" \
+        + (f" p{c['fine_dim']}" if c["model"] == "nested" or (c["model"] == "mixed" and local) else "")
+    region = local and c.get("mix_fusion") == "region"
+    mixed_cnn = {**c, "cnn_width": c.get("cnn_width") or (c.get("fine_dim") if region else None)}
+    row = {"run": folder.name,
+           "front_end_type": {"transformer": "slkt", "nested": "slkt nested",
+                              "mixed": "cnn + slkt nested" if local else "cnn + global"}.get(c["model"], c["model"]),
            "front_end": (cnn_label(c) if c["model"] == "cnn"
-                         else f"k{j(c['k'])} w{j(c['wins'])} o{j(c['overlap'])} de{c['de']}"),
-           "encoder": (f"L{c['layers']} H{c['heads']} ffn{c['ffn_mult']} {c['pe']}" if c["model"] in ("transformer", "cnn")
+                         else f"{slkt} + {cnn_label(mixed_cnn)}" + (f" {c['mix_fusion']} fusion" if local else "")
+                         + (f" kmer-lr x{c['kmer_lr_mult']:g}" if c.get("kmer_lr_mult", 1) != 1 else "")
+                         if c["model"] == "mixed" else slkt),
+           "encoder": (f"L{c['layers']} H{c['heads']} ffn{c['ffn_mult']} {c['pe']}" if c["model"] in ("transformer", "cnn", "nested", "mixed")
                        else ""),
            "warmup_steps": c.get("warmup_steps", 0), "precision": first.get("precision", ""), "n_datasets": len(s), "complete": len(s) == N_DEV_DATASETS,
            "seeds": len([col for col in s.columns if re.fullmatch(r"MCC_s\d+", col)]),

@@ -1,0 +1,22 @@
+# Mixed-model pilot (docs/param_optim_protocol.md): the round-1 CNN (ntv3 x8, width de) and the nested SLKT 16 / 256 /
+# global, all tokens in one sequence: [global at position 0 ; CNN tokens every 8 bp ; region tokens], type embedding
+# CNN / SLKT, RoPE in bp, attention. Same stem and global token as 1_cnn-x8_global: the difference is the SLKT regions.
+# Exploratory, on a subset of datasets.
+model: mixed
+mix_fusion: seq
+cnn_block: ntv3
+pool_stages: 3
+conv_kernel: 15
+k: [3, 4, 6]
+wins: [16, 256, 0]
+overlap: [0.5, 0.5, 0.0]
+fine_dim: 32
+de: 128
+layers: 2
+heads: 4
+ffn_mult: 4
+pe: rope
+seeds: [42, 43, 44]
+micro_bs: 128
+kmer_lr_mult: 0.1          # k-mer branch at lr * 0.1 against greedy learning (models/mixed.py)
+warmup_steps: 200

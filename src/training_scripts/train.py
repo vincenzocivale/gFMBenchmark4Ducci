@@ -57,25 +57,33 @@ def epoch_budget(n_fit, a):
 
 
 def batches(feats, y, idx, bs, shuffle, gen, dev):
-    # feats: SLKT features (list of channel dicts) or one-hot data (dict, models with INPUT = "onehot")
+    # feats: SLKT features (list of channel dicts), one-hot data (dict with "ids", models with INPUT = "onehot"), or
+    # both ({"slkt": ..., "onehot": ...}, INPUT = "both": one batch dict with the keys of the two)
     if shuffle:
         idx = idx[torch.randperm(len(idx), generator=gen).numpy()]
-    onehot = isinstance(feats, dict)
-    where = feats["ids"].device if onehot else feats[0]["feats"].device
     for i in range(0, len(idx), bs):
-        j = torch.as_tensor(idx[i:i + bs], device=where)
-        yield (cnn.get_batch(feats, j, dev) if onehot else get_batch(feats, j, dev)), torch.as_tensor(y[idx[i:i + bs]])
+        rows = idx[i:i + bs]
+        if isinstance(feats, list):
+            b = get_batch(feats, torch.as_tensor(rows, device=feats[0]["feats"].device), dev)
+        elif "ids" in feats:
+            b = cnn.get_batch(feats, torch.as_tensor(rows, device=feats["ids"].device), dev)
+        else:
+            b = {**get_batch(feats["slkt"], torch.as_tensor(rows, device=feats["slkt"][0]["feats"].device), dev),
+                 **cnn.get_batch(feats["onehot"], torch.as_tensor(rows, device=feats["onehot"]["ids"].device), dev)}
+        yield b, torch.as_tensor(y[rows])
 
 
 def prepare(mod, seqs, chans, fit_idx, dev):
-    # model input for a whole dataset: SLKT features + standardizer stats (training rows only), or one-hot ids
-    if mod.INPUT == "slkt":
+    # model input for a whole dataset: SLKT features + standardizer stats (training rows only), one-hot ids, or both
+    if mod.INPUT in ("slkt", "both"):
         feats = to_device_if_fits(featurize(seqs, chans, dev), dev)
-        return feats, fit_standardizer(feats, fit_idx)
+        stats = fit_standardizer(feats, fit_idx)
+        if mod.INPUT == "slkt":
+            return feats, stats
     data = cnn.encode(seqs)
     if data["ids"].numel() <= 1.5e9:                                                   # int8: bytes = elements
         data = {k: v.to(dev) for k, v in data.items()}
-    return data, None
+    return ({"slkt": feats, "onehot": data}, stats) if mod.INPUT == "both" else (data, None)
 
 
 def micro_bs(a) -> int:
@@ -107,9 +115,20 @@ def predict(model, feats, y, idx, a, dev):
 
 def default_out(a):
     j = lambda v: "-".join(map(str, dict.fromkeys(v)))          # one value if all channels share it
-    front = f"_k{j(a.k)}_w{j(a.wins)}_o{j(a.overlap)}" if registry()[a.model].INPUT == "slkt" else ""
+    front = f"_k{j(a.k)}_w{j(a.wins)}_o{j(a.overlap)}" if registry()[a.model].INPUT in ("slkt", "both") else ""
     return f"results/val_{a.model}{front}_de{a.de}" + registry()[a.model].tag(a) \
         + (f"_warmup{a.warmup_steps}" if getattr(a, "warmup_steps", 0) else "") + ("" if a.bf16 else "_fp32")
+
+
+def param_groups(model, a):
+    # optimizer parameter groups: all at lr, except the k-mer branch of models that expose kmer_parameters (model
+    # mixed) at lr * kmer_lr_mult when that is not 1
+    mult = getattr(a, "kmer_lr_mult", 1.0)
+    if mult == 1.0 or not hasattr(model, "kmer_parameters"):
+        return [{"params": list(model.parameters())}]
+    kp = {id(p) for p in model.kmer_parameters()}
+    return [{"params": [p for p in model.parameters() if id(p) not in kp]},
+            {"params": [p for p in model.parameters() if id(p) in kp], "lr": a.lr * mult}]
 
 
 def train_one(name, seed, a, chans, data, dev):
@@ -120,7 +139,7 @@ def train_one(name, seed, a, chans, data, dev):
     model = registry()[a.model].build(chans, n_classes, a, feats).to(dev)
     if stats is not None:
         model.frontend.set_standardizer(stats)
-    opt = torch.optim.AdamW(model.parameters(), lr=a.lr, weight_decay=a.wd)
+    opt = torch.optim.AdamW(param_groups(model, a), lr=a.lr, weight_decay=a.wd)
     # linear learning-rate warmup over the first warmup_steps optimizer steps, then constant lr (0 = no warmup)
     warm = getattr(a, "warmup_steps", 0) or 0
     sched = torch.optim.lr_scheduler.LambdaLR(opt, lambda step: min(1.0, (step + 1) / warm) if warm else 1.0)
@@ -170,7 +189,7 @@ def run_val(a):
     if a.dry_run:
         print(json.dumps(vars(a), indent=1, default=str))
         print(f"datasets ({len(names)}):", names if len(names) < 10 else f"{names[:3]} ...")
-        if registry()[a.model].INPUT == "slkt":
+        if registry()[a.model].INPUT in ("slkt", "both"):
             print("channels:", ", ".join(f"k{c.k} w{c.win} o{c.overlap} step {c.step} ({c.nkmers} k-mers)" for c in chans))
         print("output folder:", out)
         return

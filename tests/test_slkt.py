@@ -290,3 +290,139 @@ def test_fit_waits_min_epochs_on_a_plateau():
     curve = iter([0.0] * 100)
     best, best_epoch, hist = fit(100, 10, lambda: {}, lambda: next(curve), lambda: None, lambda s: None)
     assert len(hist) == 11                                                            # without it: stops on the plateau
+
+
+def test_nested_regions_order_coverage_and_padding():
+    # models/nested.py: every fine window lands in the regions that contain it, in order; padding does not change logits
+    import random
+    from kmerbench.models.nested import Nested, layout
+    from kmerbench.models.slkt import channels, featurize, fit_standardizer, get_batch
+    random.seed(0); torch.manual_seed(0)
+    chans = channels([3, 4, 6], [16, 256, 0], [0.5, 0.5, 0.0])
+    fi, ci, gi, m, n_in = layout(chans)
+    assert (fi, ci, gi, m, n_in) == (0, 1, 2, 16, 31)
+    model = Nested(chans, 2)
+    assert sum(p.numel() for p in model.parameters()) == 1_144_610
+    lengths = [41, 255, 256, 300, 383, 384, 1000, 2000]
+    seqs = ["".join(random.choice("ACGT") for _ in range(L)) for L in lengths]
+    feats = featurize(seqs, chans, device="cpu")
+    b = get_batch(feats, torch.arange(len(seqs)), "cpu")
+    nf, nc = b["nslices"][fi], b["nslices"][ci]
+    real = model.frontend.forward
+
+    def probe(f, msk):                     # fine embedding = window index + 1 in dimension 0, so the slots can be read
+        out = real(f, msk)
+        e = torch.zeros_like(out[fi]); e[..., 0] = torch.arange(e.shape[1], dtype=e.dtype)[None] + 1
+        return [e if c == fi else o for c, o in enumerate(out)]
+    model.frontend.forward = probe
+    seen = {}
+    model.agg.register_forward_hook(lambda mod, inp, out: seen.update(g=inp[0]))
+    with torch.no_grad():
+        tok, pos, valid, emb = model.regions(b)
+    slots = seen["g"].view(len(seqs), -1, n_in, 32)[..., 0]
+    for i, L in enumerate(lengths):
+        R, covered = int(valid[i].sum()), set()
+        for r in range(R):
+            idx = [int(v) - 1 for v in slots[i, r] if v > 0]
+            assert idx == list(range(r * m, min(r * m + n_in, int(nf[i]))))
+            covered |= set(idx)
+            assert torch.allclose(tok[i, r], emb[ci][i, min(r, int(nc[i]) - 1)])      # zero-initialized aggregator
+        assert covered == set(range(int(nf[i])))
+        assert 0 < float(pos[i, 0]) and float(pos[i, R - 1]) <= L
+    model.frontend.forward = real
+    model.frontend.set_standardizer(fit_standardizer(feats, torch.arange(len(seqs))))
+    torch.nn.init.normal_(model.agg[-1].weight, std=0.02)
+    model.eval()
+    with torch.no_grad():
+        full = model(get_batch(feats, torch.arange(len(seqs)), "cpu"))
+        for i in range(len(seqs)):
+            assert torch.allclose(full[i], model(get_batch(feats, torch.tensor([i]), "cpu"))[0], atol=1e-5)
+
+
+def test_mixed_cnn_bins_per_region_and_padding():
+    # models/mixed.py: CNN + global puts the global token at position 0 before the CNN bins; CNN + nested puts CNN bins
+    # 16r ... 16r + 31 into region r, in order, covering every bin; standard init; padding invariance
+    import random
+    from kmerbench.models import cnn
+    from kmerbench.models.mixed import Mixed
+    from kmerbench.models.slkt import channels, featurize, fit_standardizer, get_batch
+    random.seed(0); torch.manual_seed(0)
+    lengths = [41, 255, 256, 300, 384, 1000, 2000]
+    seqs = ["".join(random.choice("ACGT") for _ in range(L)) for L in lengths]
+
+    def batch(chans, idx):
+        feats, oh = featurize(seqs, chans, device="cpu"), cnn.encode(seqs)
+        return feats, {**get_batch(feats, idx, "cpu"), **cnn.get_batch(oh, idx, "cpu")}
+
+    cg = channels([6], [0], [0.0])
+    m1 = Mixed(cg, 2)
+    feats, b = batch(cg, torch.arange(len(seqs)))
+    with torch.no_grad():
+        tok, pos, valid, _ = m1.fused(b)
+    for i, L in enumerate(lengths):
+        nb = (L + 7) // 8
+        assert int(valid[i].sum()) == nb + 1 and pos[i, 0] == 0 and pos[i, 1] == 4 and pos[i, nb] == 8 * nb - 4
+
+    cm = channels([3, 4, 6], [16, 256, 0], [0.5, 0.5, 0.0])
+    m2 = Mixed(cm, 2, cnn_width=32, fusion="region")
+    assert (m2.cs, m2.n_cnn) == (16, 32) and sum(p.numel() for p in m2.parameters()) == 1_318_090
+    feats, b = batch(cm, torch.arange(len(seqs)))
+    orig = m2.cnn.tokens
+
+    def probe(bb):                                    # CNN token = [bin index + 1, 0, ...]
+        x, p, v = orig(bb)
+        y = torch.zeros_like(x)
+        y[..., 0] = torch.arange(x.shape[1])[None] + 1
+        return y, p, v
+    m2.cnn.tokens = probe
+    with torch.no_grad():
+        tok, pos, valid, xr = m2.fused(b)
+    for i, L in enumerate(lengths):
+        nb, cov = (L + 7) // 8, set()
+        for r in range(int(valid[i, 1:].sum())):
+            idx = [int(v) - 1 for v in xr[i, r, :, 0] if v > 0]
+            assert idx == list(range(16 * r, min(16 * r + 32, nb)))
+            cov |= set(idx)
+        assert cov == set(range(nb))
+    m2.cnn.tokens = orig
+    assert m2.agg2[-1].weight.abs().sum() > 0 and m2.nested.agg[-1].weight.abs().sum() > 0     # standard init
+
+    assert sum(p.numel() for p in Mixed(cm, 2, cnn_width=128, fusion="region").parameters()) == 1_448_674
+
+    # seq fusion: [global ; CNN bins ; regions], positions 0 / bin centres / region centres
+    m4 = Mixed(cm, 2)
+    assert sum(p.numel() for p in m4.parameters()) == 1_280_450
+    with torch.no_grad():
+        tok, pos, valid, _ = m4.fused(b)
+        x, cpos, xv = m4.cnn.tokens(b)
+        _, rpos, rv, _ = m4.nested.regions(b)
+    T = x.shape[1]
+    for i in range(len(seqs)):
+        nb, nr = int(xv[i].sum()), int(rv[i].sum())
+        assert int(valid[i].sum()) == 1 + nb + nr and pos[i, 0] == 0
+        assert torch.equal(pos[i, 1:1 + nb], cpos[i, :nb]) and torch.equal(pos[i, 1 + T:1 + T + nr], rpos[i, :nr])
+
+    for m, ch in [(m1, cg), (m2, cm), (m4, cm)]:
+        feats, b = batch(ch, torch.arange(len(seqs)))
+        m.frontend.set_standardizer(fit_standardizer(feats, torch.arange(len(seqs))))
+        m.eval()
+        with torch.no_grad():
+            full = m(b)
+            for i in range(len(seqs)):
+                assert torch.allclose(full[i], m(batch(ch, torch.tensor([i]))[1])[0], atol=1e-4)
+
+
+def test_mixed_kmer_lr_groups():
+    # train.param_groups: --kmer-lr-mult puts the SLKT embeddings (+ fine aggregator) at lr * mult, everything else at lr
+    from argparse import Namespace
+    from kmerbench.models.mixed import Mixed
+    from kmerbench.models.slkt import channels
+    from training_scripts.train import param_groups
+    for ch in [channels([6], [0], [0.0]), channels([3, 4, 6], [16, 256, 0], [0.5, 0.5, 0.0])]:
+        m = Mixed(ch, 2)
+        assert len(param_groups(m, Namespace(lr=1e-3, kmer_lr_mult=1.0))) == 1
+        g = param_groups(m, Namespace(lr=1e-3, kmer_lr_mult=0.1))
+        base, kmer = ({id(p) for p in x["params"]} for x in g)
+        assert g[1]["lr"] == 1e-4 and not base & kmer and len(base | kmer) == len(list(m.parameters()))
+        assert {id(p) for p in m.frontend.parameters()} <= kmer
+        assert {id(p) for p in m.cnn.parameters()} <= base and {id(p) for p in m.encoder.parameters()} <= base

@@ -191,11 +191,13 @@ class SLKTFrontend(nn.Module):
     """Standardized window frequencies → per-channel embedding MLP → list of (B, S_c, de) tokens (padding windows are
     zero on input). Call set_standardizer(fit_standardizer(train features, training rows)) before training."""
 
-    def __init__(self, chans: list[Channel], de: int = 128):
+    def __init__(self, chans: list[Channel], de: int = 128, out_dims: list[int] | None = None):
+        # out_dims: token width per channel (default de for all; the nested fusion uses a smaller one for the fine channel)
         super().__init__()
         self.chans, self.de = chans, de
-        self.embed = nn.ModuleList([nn.Sequential(nn.Linear(c.nkmers, de), nn.LayerNorm(de), nn.GELU(), nn.Linear(de, de))
-                                    for c in chans])
+        out_dims = out_dims or [de] * len(chans)
+        self.embed = nn.ModuleList([nn.Sequential(nn.Linear(c.nkmers, de), nn.LayerNorm(de), nn.GELU(), nn.Linear(de, o))
+                                    for c, o in zip(chans, out_dims)])
         for c, ch in enumerate(chans):
             self.register_buffer(f"mu{c}", torch.zeros(ch.nkmers)); self.register_buffer(f"sd{c}", torch.ones(ch.nkmers))
 

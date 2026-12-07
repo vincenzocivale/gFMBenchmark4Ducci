@@ -1,0 +1,18 @@
+# Mixed-model pilot (docs/param_optim_protocol.md): the round-1 CNN (ntv3 x8, width de) + the global k-mer token at
+# position 0. Exploratory, on a subset of datasets, before the CNN search is finished; output in results/protocol_checks.
+model: mixed
+cnn_block: ntv3
+pool_stages: 3
+conv_kernel: 15
+k: [6]
+wins: [0]
+overlap: [0.0]
+de: 128
+layers: 2
+heads: 4
+ffn_mult: 4
+pe: rope
+seeds: [42, 43, 44]
+micro_bs: 128
+kmer_lr_mult: 0.1          # k-mer branch at lr * 0.1 against greedy learning (models/mixed.py)
+warmup_steps: 200          # compromise of the warmup pilot (CNN needs a ramp, SLKT loses a little with 1000)
