@@ -7,5 +7,5 @@ Add one line per model below."""
 
 
 def registry():
-    from . import cnn, flat, mixed, nested, transformer
-    return {"transformer": transformer, "cnn": cnn, "flat": flat, "nested": nested, "mixed": mixed}
+    from . import cnn, flat, mixed, nested, phase, transformer
+    return {"transformer": transformer, "cnn": cnn, "flat": flat, "nested": nested, "mixed": mixed, "phase": phase}

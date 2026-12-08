@@ -41,6 +41,11 @@ def build_parser():
     g.add_argument("--de", type=int, default=128, help="token dimension")
     g.add_argument("--fine-dim", type=int, default=32,
                    help="models nested, mixed: token width p of the fine channel before the region aggregator")
+    g.add_argument("--phase-patch", type=int, default=8,
+                   help="model phase: bp per one-hot patch (query) of each coarse region")
+    g.add_argument("--phase-dim", type=int, default=32, help="model phase: width of the patch queries / keys / values")
+    g.add_argument("--phase-keys", type=int, default=8,
+                   help="model phase: keys / values per region, projected from the region's SLKT token")
     g = r.add_argument_group("transformer (downstream encoder)")
     g.add_argument("--layers", type=int, default=2)
     g.add_argument("--heads", type=int, default=4)

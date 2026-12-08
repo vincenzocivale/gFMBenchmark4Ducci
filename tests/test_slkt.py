@@ -426,3 +426,40 @@ def test_mixed_kmer_lr_groups():
         assert g[1]["lr"] == 1e-4 and not base & kmer and len(base | kmer) == len(list(m.parameters()))
         assert {id(p) for p in m.frontend.parameters()} <= kmer
         assert {id(p) for p in m.cnn.parameters()} <= base and {id(p) for p in m.encoder.parameters()} <= base
+
+
+def test_phase_patches_are_the_sequence():
+    # models/phase.py: patch j of region r is the one-hot of bp [128 r + 8 j, 128 r + 8 j + 8); every base is covered;
+    # padding does not change the logits
+    import random
+    from kmerbench.models import cnn
+    from kmerbench.models.phase import Phase
+    from kmerbench.models.slkt import channels, featurize, fit_standardizer, get_batch
+    random.seed(0); torch.manual_seed(0)
+    lengths = [41, 256, 300, 1000]
+    seqs = ["".join(random.choice("ACGT") for _ in range(L)) for L in lengths]
+    ch = channels([3, 4, 6], [16, 256, 0], [0.5, 0.5, 0.0])
+    feats, oh = featurize(seqs, ch, device="cpu"), cnn.encode(seqs)
+    bt = lambda idx: {**get_batch(feats, idx, "cpu"), **cnn.get_batch(oh, idx, "cpu")}
+    m = Phase(ch, 2)
+    assert sum(p.numel() for p in m.parameters()) == 1_346_370
+    m.frontend.set_standardizer(fit_standardizer(feats, torch.arange(len(seqs))))
+    b = bt(torch.arange(len(seqs)))
+    with torch.no_grad():
+        _, _, valid, _, ohr = m.regions(b)
+    for i, (s, L) in enumerate(zip(seqs, lengths)):
+        covered = set()
+        for r in range(int(valid[i].sum())):
+            for j in range(m.np):
+                exp = torch.zeros(8, 4)
+                for t in range(8):
+                    if 128 * r + 8 * j + t < L:
+                        exp[t, "ACGT".index(s[128 * r + 8 * j + t])] = 1
+                        covered.add(128 * r + 8 * j + t)
+                assert torch.equal(ohr[i, r, j].view(8, 4), exp)
+        assert covered == set(range(L))
+    m.eval()
+    with torch.no_grad():
+        full = m(b)
+        for i in range(len(seqs)):
+            assert torch.allclose(full[i], m(bt(torch.tensor([i])))[0], atol=1e-4)

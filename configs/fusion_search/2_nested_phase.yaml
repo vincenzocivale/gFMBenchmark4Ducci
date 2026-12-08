@@ -1,0 +1,17 @@
+# Nested SLKT 16 / 256 / global (as 1_nested_w16-256-global) + the base-level "phase" of each region: one-hot patches
+# of 8 bp as queries, cross-attention on keys / values projected from the region's SLKT token (models/phase.py).
+# SLKT training recipe (no warmup).
+model: phase
+k: [3, 4, 6]
+wins: [16, 256, 0]
+overlap: [0.5, 0.5, 0.0]
+fine_dim: 32
+phase_patch: 8
+phase_dim: 32
+phase_keys: 8
+de: 128
+layers: 2
+heads: 4
+ffn_mult: 4
+pe: rope
+seeds: [42, 43, 44]
